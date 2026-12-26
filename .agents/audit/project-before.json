@@ -1,0 +1,85 @@
+{
+  "projectId": "PVT_kwHOAvBtyc4A-cfm",
+  "items": [
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzgczd8M",
+      "content": {
+        "id": "I_kwDOMWi4M87Brg1U",
+        "number": 1,
+        "title": "Backend-0: Исследование безопасности сервера",
+        "url": "https://github.com/logos722/store-new/issues/1",
+        "repository": {
+          "nameWithOwner": "logos722/store-new"
+        }
+      },
+      "priority": null,
+      "status": {
+        "name": "In progress"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzgc4l74",
+      "content": {
+        "id": "I_kwDOMWi4M87CGUVj",
+        "number": 9,
+        "title": "Backend: Обновление и управление пакетами",
+        "url": "https://github.com/logos722/store-new/issues/9",
+        "repository": {
+          "nameWithOwner": "logos722/store-new"
+        }
+      },
+      "priority": null,
+      "status": {
+        "name": "In progress"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzgcziac",
+      "content": {
+        "id": "I_kwDOMWi4M87Brze7",
+        "number": 2,
+        "title": "Backend-1: Настроить Docker‑volume для автоматической загрузки XML‑данных и запуска seed-xml",
+        "url": "https://github.com/logos722/store-new/issues/2",
+        "repository": {
+          "nameWithOwner": "logos722/store-new"
+        }
+      },
+      "priority": null,
+      "status": {
+        "name": "Done"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzgc4as0",
+      "content": {
+        "id": "I_kwDOMWi4M87CFZxH",
+        "number": 4,
+        "title": "Backend-2: Вынести url картинок в отдельный параметр",
+        "url": "https://github.com/logos722/store-new/issues/4",
+        "repository": {
+          "nameWithOwner": "logos722/store-new"
+        }
+      },
+      "priority": null,
+      "status": {
+        "name": "Done"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzgdr5MM",
+      "content": {
+        "id": "I_kwDOMWi4M87GPKu1",
+        "number": 14,
+        "title": "Backend: Фикс search.controller",
+        "url": "https://github.com/logos722/store-new/issues/14",
+        "repository": {
+          "nameWithOwner": "logos722/store-new"
+        }
+      },
+      "priority": null,
+      "status": {
+        "name": "Done"
+      }
+    }
+  ]
+}

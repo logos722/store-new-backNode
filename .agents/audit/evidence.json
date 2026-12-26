@@ -1,0 +1,62 @@
+{
+  "node": "v24.22.2",
+  "fixturesOnly": true,
+  "cases": {
+    "unauthenticatedProductWrite": {
+      "status": 201,
+      "saves": 1
+    },
+    "invalidCatalogLimit": {
+      "status": 200,
+      "totalPages": null,
+      "nonFiniteLimit": true
+    },
+    "nonStringSearch": {
+      "status": 500,
+      "contentType": "text/html; charset=utf-8",
+      "data": null
+    },
+    "loginValidation": {
+      "invalidEmailReachedQuery": true
+    },
+    "order": {
+      "status": 201,
+      "savedTotal": 1,
+      "savedPrice": 100,
+      "savedQuantity": 1.5,
+      "unknownProductAccepted": true,
+      "consentStored": false,
+      "htmlNotEscaped": true
+    },
+    "nullOrderItem": {
+      "status": 500,
+      "contentType": "application/json; charset=utf-8",
+      "data": {
+        "error": "Failed to create order",
+        "message": "An unexpected error occurred"
+      }
+    },
+    "imageRoute": {
+      "status": 400,
+      "contentType": "application/json; charset=utf-8",
+      "data": {
+        "error": "Missing path parameter"
+      }
+    },
+    "negativeImportQuantity": {
+      "status": 0,
+      "stdout": "[dotenv@17.0.0] injecting env (0) from .env – 🔐 encrypt with dotenvx: https://dotenvx.com\nValidated 1 products and image paths",
+      "stderr": ""
+    },
+    "duplicateSlugAndMissingOffer": {
+      "status": 0,
+      "stdout": "[dotenv@17.0.0] injecting env (0) from .env – 🔐 encrypt with dotenvx: https://dotenvx.com\nValidated 2 products and image paths",
+      "stderr": ""
+    },
+    "singletonRequisite": {
+      "status": 1,
+      "stdout": "[dotenv@17.0.0] injecting env (0) from .env – 🔐 encrypt with dotenvx: https://dotenvx.com",
+      "stderr": "Catalog import failed: p.ЗначенияРеквизитов.ЗначениеРеквизита.find is not a function"
+    }
+  }
+}

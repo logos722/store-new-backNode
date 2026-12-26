@@ -1,0 +1,48 @@
+---
+name: catalog-import
+description: Изменять backend каталога, товара, поиска, изображений и CommerceML импорта с учётом Mongo индексов, производных полей и frontend DTO.
+---
+
+# Каталог и импорт
+
+Начни с соответствующего потока в [архитектуре](../../architecture.md).
+Связь: XML → Product → controllers → frontend. У schema, импорта и API разные
+обязанности; не изменяй один слой, предполагая автоматическую синхронизацию остальных.
+
+## Идентификаторы и DTO
+
+- externalId — публичный ID товара; Mongo `_id` — внутренний. getById принимает
+  также slug; коллизии slug пока возможны. Изменение генерации URL требует миграции
+  и сверки frontend SSR/ссылок, а не только нового slug для следующих импортов.
+- `/api/catalog/:category` принимает groupId UUID. Product.category — текстовая
+  категория для дополнительных фильтров. Frontend slug раздела — третья сущность.
+- product/catalog возвращают stock из quantity, поиск stock не выдаёт. Не используй
+  default inStock=true как доказательство наличия. При изменении полей сверяй
+  actual callers `C:/store-new/src`, а не только исторический frontend backlog.
+- Image URLs различаются между endpoints; IMAGE_HOST и PUBLIC_URL имеют разные
+  пути использования. Главная раздача — `/images`, helper API сейчас несовместим
+  со своим route. Не вводи ещё одну политику URL без сверки потребителей.
+
+## Запросы и данные
+
+Проверяй query scalar/array, границы page/limit, числовые диапазоны и стабильную
+сортировку. Для новых query shapes измеряй explain на изолированной тестовой БД.
+Обновляй schema indexes и индексирование staging вместе. Не объявляй улучшение
+производительности без измерений; отсутствие groupId index — повод измерить, не
+доказательство конкретной production latency.
+
+`normalizeRu` поддерживает name_search/fullName_search. Save/findOneAndUpdate hooks
+не покрывают все update формы и bulk операции. Native staging.insertMany обходит
+Mongoose hooks: импорт заполняет производные поля явно; rebuild script тоже пишет их явно.
+
+## Изменение импорта
+
+`--validate-only` проверяет XML/images до Mongo. Для fixtures используй временный
+cwd с data/import.xml, offers.xml и public/images. Покрой singleton/array, missing
+optional fields, duplicate IDs/slug, числа, offers и небезопасные пути.
+
+`--replace-catalog` — полная замена коллекции через staging + indexes + atomic rename.
+Обычная проверка кода не разрешает запуск replacement или rebuild на реальной БД.
+Production wrapper выполняет backup и maintenance; при изменении lifecycle смотри
+[deploy-recovery](../deploy-recovery/SKILL.md). Интеграционный тест должен доказать,
+что ошибка до rename сохраняет старую коллекцию и индексы корректны после успеха.

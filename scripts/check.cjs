@@ -6,7 +6,7 @@ function walk(dir) {
     if (['node_modules','.git','deploy','public','data'].includes(item.name)) continue;
     const file = path.join(dir,item.name);
     if (item.isDirectory()) walk(file);
-    else if (/\.(js|cjs)$/.test(file)) execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
+    else if (/\.(js|cjs|mjs)$/.test(file)) execFileSync(process.execPath,['--check',file],{stdio:'inherit'});
   }
 }
 walk('.');

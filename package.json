@@ -9,7 +9,10 @@
     "seed-xml": "node seed-from-xml.js",
     "migrate:rebuild-search": "node rebuild-search-fields.js",
     "test": "node --test",
-    "check": "node scripts/check.cjs"
+    "check": "node scripts/check.cjs",
+    "validate": "node scripts/validate.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "prepare": "node scripts/install-hooks.mjs"
   },
   "keywords": [],
   "author": "",
@@ -18,12 +21,12 @@
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
     "dotenv": "^17.0.0",
-    "exceljs": "^4.4.0",
+    "exceljs": "^1.7.0",
     "express": "^5.1.0",
     "express-rate-limit": "8.7.3",
     "express-validator": "^7.2.1",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.16.1",
+    "mongoose": "^9.13.6",
     "nodemailer": "10.3.1",
     "xml2js": "^0.6.2"
   },

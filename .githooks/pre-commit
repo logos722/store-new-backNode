@@ -1,0 +1,6 @@
+#!/bin/sh
+# Prefer an optional project-local runtime, otherwise use Node from PATH.
+if [ -x .tools/node-v24.22.2-win-x64/node.exe ]; then
+  exec .tools/node-v24.22.2-win-x64/node.exe scripts/pre-commit.mjs
+fi
+exec node scripts/pre-commit.mjs

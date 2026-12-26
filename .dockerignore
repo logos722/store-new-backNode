@@ -1,5 +1,9 @@
 .git
 .github
+.agents
+.githooks
+AGENTS.md
+.tools
 node_modules
 .next
 .env*
