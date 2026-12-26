@@ -1,0 +1,457 @@
+{
+  "projectId": "PVT_kwHOAvBtyc4A-cfm",
+  "verifiedAt": "2026-12-26T15:14:40.943Z",
+  "auditItems": [
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTF10",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqwwWg",
+        "number": 5,
+        "title": "[B-01] [critical] Закрыть неавторизованное создание товаров",
+        "url": "https://github.com/logos722/store-new-backNode/issues/5",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "critical"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTF7c",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqw2SQ",
+        "number": 6,
+        "title": "[B-02] [major] Добавить серверную идемпотентность и сверку результата заказа",
+        "url": "https://github.com/logos722/store-new-backNode/issues/6",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTGCo",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqw-kg",
+        "number": 7,
+        "title": "[B-03] [major] Согласовать серверную цену, наличие и денежный контракт заказа",
+        "url": "https://github.com/logos722/store-new-backNode/issues/7",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTGKQ",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqxHyQ",
+        "number": 8,
+        "title": "[B-04] [major] Усилить валидацию входного заказа и ограничения ресурсов",
+        "url": "https://github.com/logos722/store-new-backNode/issues/8",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTGRA",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqxNew",
+        "number": 9,
+        "title": "[B-05] [major] Сделать уведомления о сохранённых заказах восстанавливаемыми",
+        "url": "https://github.com/logos722/store-new-backNode/issues/9",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTGXI",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqxUrw",
+        "number": 10,
+        "title": "[B-06] [major] Экранировать пользовательские значения в HTML письма",
+        "url": "https://github.com/logos722/store-new-backNode/issues/10",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTGck",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqxavA",
+        "number": 11,
+        "title": "[B-07] [major] Устранить advisories зависимостей и восстановить audit gate CI",
+        "url": "https://github.com/logos722/store-new-backNode/issues/11",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTGgU",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqxgNg",
+        "number": 12,
+        "title": "[B-08] [major] Ограничить и нормализовать параметры каталога и поиска",
+        "url": "https://github.com/logos722/store-new-backNode/issues/12",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTGmA",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqxluQ",
+        "number": 13,
+        "title": "[B-09] [major] Обеспечить уникальные и стабильные slug товаров",
+        "url": "https://github.com/logos722/store-new-backNode/issues/13",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTGt0",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqxsMg",
+        "number": 14,
+        "title": "[B-10] [major] Обработать единичные и необязательные XML узлы импорта",
+        "url": "https://github.com/logos722/store-new-backNode/issues/14",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTG0E",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqxxkw",
+        "number": 15,
+        "title": "[B-11] [major] Проверять полноту предложений и согласованность XML снимка",
+        "url": "https://github.com/logos722/store-new-backNode/issues/15",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTG4g",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqx4FA",
+        "number": 16,
+        "title": "[B-12] [major] Автоматизировать доказательство полноты восстановления backup",
+        "url": "https://github.com/logos722/store-new-backNode/issues/16",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "major"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTG8g",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqx9Ig",
+        "number": 17,
+        "title": "[B-13] [normal] Применять login validation и единообразно нормализовать email",
+        "url": "https://github.com/logos722/store-new-backNode/issues/17",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHB8",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqyCcw",
+        "number": 18,
+        "title": "[B-14] [normal] Унифицировать JSON ошибки и диагностику HTTP",
+        "url": "https://github.com/logos722/store-new-backNode/issues/18",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHHQ",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqyJiA",
+        "number": 19,
+        "title": "[B-15] [normal] Согласовать индексы с запросами и ограничить сырую выдачу товаров",
+        "url": "https://github.com/logos722/store-new-backNode/issues/19",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHLM",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqyP5Q",
+        "number": 20,
+        "title": "[B-16] [normal] Определить хранение согласия и жизненный цикл персональных данных заказа",
+        "url": "https://github.com/logos722/store-new-backNode/issues/20",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHQk",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqyWbg",
+        "number": 21,
+        "title": "[B-17] [normal] Добавить проверку конфигурации и согласовать источники публичных URL",
+        "url": "https://github.com/logos722/store-new-backNode/issues/21",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHWA",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqybvg",
+        "number": 22,
+        "title": "[B-18] [normal] Определить полезный сценарий и готовность неиспользуемой авторизации",
+        "url": "https://github.com/logos722/store-new-backNode/issues/22",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHak",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqyghA",
+        "number": 23,
+        "title": "[B-19] [normal] Проверить и при необходимости задействовать мультивыбор категорий",
+        "url": "https://github.com/logos722/store-new-backNode/issues/23",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHlk",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqypOw",
+        "number": 24,
+        "title": "[B-20] [normal] Согласовать image API и убрать неработающий обходной маршрут",
+        "url": "https://github.com/logos722/store-new-backNode/issues/24",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHrE",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqyvig",
+        "number": 25,
+        "title": "[B-21] [normal] Добавить интеграционные проверки Mongo и API контрактов",
+        "url": "https://github.com/logos722/store-new-backNode/issues/25",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHvE",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqy0QA",
+        "number": 26,
+        "title": "[B-22] [normal] Управлять повторным подключением Mongo и завершением процесса",
+        "url": "https://github.com/logos722/store-new-backNode/issues/26",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTHzk",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqy5Ng",
+        "number": 27,
+        "title": "[B-23] [normal] Проверить готовность мониторинга и добавить оповещение о восстановлении",
+        "url": "https://github.com/logos722/store-new-backNode/issues/27",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "normal"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTH98",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqy_Gg",
+        "number": 28,
+        "title": "[B-24] [minor] Исправить команды разработки и метаданные пакета",
+        "url": "https://github.com/logos722/store-new-backNode/issues/28",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "minor"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    },
+    {
+      "id": "PVTI_lAHOAvBtyc4A-cfmzhVTIFM",
+      "content": {
+        "id": "I_kwDOPGYUF88AAAABsqzIqQ",
+        "number": 29,
+        "title": "[B-25] [minor] Убрать дубли и неиспользуемые вспомогательные экспорты",
+        "url": "https://github.com/logos722/store-new-backNode/issues/29",
+        "repository": {
+          "nameWithOwner": "logos722/store-new-backNode"
+        }
+      },
+      "priority": {
+        "name": "minor"
+      },
+      "status": {
+        "name": "Backlog"
+      }
+    }
+  ],
+  "originalItemsUnchanged": true
+}

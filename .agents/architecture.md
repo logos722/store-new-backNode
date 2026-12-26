@@ -1,0 +1,155 @@
+# Архитектура и связи
+
+Проверено 2026-12-26 по backend `fbb4c20` и текущему frontend checkout.
+Рабочий production и реальные данные не проверялись. Это карта реализации;
+планируемые изменения находятся в [backlog](audit/backlog.md).
+
+## Обзор
+
+Один Express-процесс обслуживает API и статические изображения, MongoDB хранит
+товары/пользователей/заказы, SMTP доставляет менеджеру письмо с XLSX.
+Next.js — отдельный репозиторий/контейнер. Новой платформы документации,
+микросервисов или графовой БД для этого масштаба не требуется.
+
+```mermaid
+flowchart LR
+  Browser[Браузер] --> Nginx
+  Nginx -->|страницы| Next[Next.js frontend]
+  Nginx -->|API и images| Express
+  Next -->|SSR / локальный proxy| Express
+  Express --> Mongo[(MongoDB)]
+  Express -->|XLSX + SMTP| Manager[Менеджер]
+  XML[CommerceML + файлы] --> Import[validate / staging / rename]
+  Import --> Mongo
+  XML --> Images[public/images / bind mount]
+  Express --> Images
+```
+
+## HTTP entrypoints
+
+Все routes подключены в `app.js`. Express 5 обрабатывает rejected promises,
+но единого JSON error middleware пока нет.
+
+| Mount / route | Обработчик / данные | Потребитель и особенности |
+| --- | --- | --- |
+| GET /api/categories | category controller → Product.distinct(category) | `{categories}`; текстовые категории, не UUID групп |
+| GET /api/catalog/:category | catalog controller → Product | `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,totalPages,total}` |
+| GET /api/product | product.getAll → Product.find() | Сырая неограниченная выдача; использование frontend не найдено |
+| GET /api/product/:id | product.getById | externalId **или** slug; stock=quantity, characteristics частично отсутствуют в схеме |
+| POST /api/product | product.create | Без авторизации; critical B-01 |
+| GET /api/search | search controller → normalized prefix regex | q/query, page/limit; `{query,page,limit,results}`; stock не возвращается |
+| GET /api/images/image/:path | images controller / filesystem | Controller читает query.path вместо params; B-20 |
+| GET /images/* | express.static(public/images) | Основная раздача файлов; Nginx cache 1d |
+| POST /api/orders | order controller → Order, ExcelJS, nodemailer | Сохранение предшествует уведомлению |
+| POST /api/auth/register, /login | auth controller → User, bcrypt, JWT | Публичные; rate limit; frontend login скрыт flag |
+| GET /api/auth/me | JWT middleware → User select(-password) | Проверка токена; роли не применяются к записи товаров |
+| GET /health/live, /health/ready | process / mongoose ping | Live не требует БД, ready требует |
+
+API auth/orders имеют process-local rate limits 20/10 в минуту; Nginx добавляет
+10/5 в минуту для своих location. Это не распределённый limiter. JSON body — 256kb.
+Nginx `/api/web-vitals` направляет в Next отдельно от общего `/api/`.
+
+## Каталог, поиск и импорт
+
+Product хранит externalId(unique), name/fullName, slug(index), groupId, category,
+price/currency/unit/unitCode, quantity/inStock, weight/description/image и поля
+name_search/fullName_search. `normalizeRu` обрезает пробелы, приводит к нижнему
+регистру и заменяет ё на е. Поиск — prefix по двум полям; это не полнотекстовый поиск.
+
+`pre(save)` и `pre(findOneAndUpdate)` поддерживают поисковые поля лишь для своих
+операций; update hook смотрит `$set`. Bulk-пути сами отвечают за производные поля.
+Индекс `{category,inStock,price}` не совпадает с основным фильтром groupId/quantity;
+его полезность требует explain на репрезентативной тестовой БД.
+
+`seed-from-xml.js` читает data/import.xml и offers.xml целиком через xml2js,
+связывает по Ид, строит slug/поисковые поля, проверяет документы и пути изображений.
+`--validate-only` заканчивается до подключения к Mongo. `--replace-catalog`
+создаёт staging collection, вставляет документы, создаёт schema indexes и выполняет
+rename с dropTarget. `insertMany` используется на native collection, Mongoose save
+middleware здесь не выполняется. Дубликаты externalId отклоняются, slug — нет.
+inStock по умолчанию true не эквивалентен quantity>0.
+
+`rebuild-search-fields.js` обходит текущие товары cursor/bulkWrite партиями 1000;
+это изменяющая БД миграция, не диагностика. Перед запуском нужна конкретная среда
+и процедура восстановления. `deploy/bin/import.sh` делает off-site backup,
+validate-only, maintenance, остановку backend и replacement.
+
+## Заказ и уведомление
+
+```mermaid
+sequenceDiagram
+  participant C as Клиент
+  participant E as Express
+  participant M as MongoDB
+  participant S as SMTP
+  C->>E: items + total + customerInfo
+  E->>E: validate / normalize images / map DTO
+  E->>M: Order.save
+  M-->>E: orderId
+  E->>E: XLSX buffer
+  E->>S: письмо менеджеру
+  E-->>C: 201 + orderId (возможно warning)
+```
+
+Вход items плоский (id/name/price/quantity/image), в Order — вложенный product
+snapshot + quantity. Контакты: email/name/phone/city/comment. privacyConsent
+проверяется, но не сохраняется. Сервер не перечитывает Product, не считает сумму
+и не хранит ключ идемпотентности. Платёжной интеграции здесь нет; frontend сообщает
+о подтверждении менеджером. Политика server pricing/остатков требует согласования.
+
+Уведомление синхронное после save. Сбой конфигурации/Excel/SMTP даёт 201 с warning;
+нет очереди, сохранённого статуса или retry. Успешная ветка дополнительно даёт
+success:true. Ответ после timeout может означать уже сохранённый заказ.
+Актуальная frontend-защита описана в `C:/store-new/.agents/orders-contract.md`:
+реальный orderId обязателен, неоднозначный результат блокирует следующую отправку;
+это временная клиентская мера до B-02. Ссылка — локальный checkout, не переносимая зависимость.
+
+## Авторизация и неиспользуемые возможности
+
+User хранит normalized email(unique), bcrypt password, name, roles(default user).
+Register проверяет validationResult; login пока не проверяет его. JWT middleware
+проверяет Bearer и подпись, записывает payload в req.user; применяется только к me.
+JWT_SECRET/JWT_EXPIRES_IN читаются из env, сессии/refresh/recovery отсутствуют.
+Frontend IS_AUTH_ENABLED=false скрывает вход; backend endpoints остаются доступны.
+
+Мультивыбор categories уже поддержан `$in`, но frontend flag выключен. Это кандидат
+на полезное применение после сквозной проверки, не автоматически готовая фича.
+`getPublicUrl`/`stripQueryParams` экспортированы без найденных callers;
+image helper endpoint не используется найденным frontend-кодом. Текущие сведения
+не исключают сторонних клиентов — перед удалением проверить их отдельно.
+
+## Инфраструктура и эксплуатация
+
+Compose: frontend:3000 и backend:5000 опубликованы только на loopback; Mongo
+доступна в internal database network. Backend состоит в application+database.
+Nginx на хосте перезаписывает X-Forwarded-For; gateway 172.30.55.1 и loopback
+доверены в Express. Менять subnet/trust proxy нужно согласованно.
+Контейнер backend — непривилегированный node, cap_drop ALL, read-only bind mounts
+images/xml; есть лимиты памяти, healthchecks и rotation container logs.
+
+CI: npm ci → production audit → validate → mocked deploy tests → shellcheck/bash -n
+→ Compose config → Docker build/liveness. Push master публикует GHCR digest и
+деплоит через verified SSH forced command; PR публикацию/деплой не запускает.
+`deploy.sh` разрешает только frontend/backend + digest, использует общий flock,
+проверяет health/categories и откатывает image env при неуспехе. Изменение кода
+не означает деплой; отдельная инфраструктура копируется на VPS по runbook.
+
+Backup: maintenance + stop backend → mongodump + images/xml + images.env → start
+backend → encrypted restic, retention/check. Общий lock согласует backup/import/deploy.
+Restore drill поднимает изолированную Mongo без сети, восстанавливает и печатает
+counts; полнота и старт приложений пока не доказываются. Конфигурация/секреты требуют
+отдельного источника восстановления. systemd проверяет disk/TLS/backup age и health;
+GitHub monitor — опциональный внешний health/TLS check с переходом к failure.
+
+## Карта влияния изменений
+
+| Изменение | Что сверять вместе |
+| --- | --- |
+| Product schema / indexes | XML staging, rebuild script, controllers DTO, frontend product/catalog/search |
+| slug / groupId / category | Import, lookup, SSR URLs/breadcrumbs, фильтры, старые ссылки |
+| Order DTO / totals / retry | Order model, Excel/SMTP, frontend checkout и orders-contract |
+| JWT / roles | Auth routes/controllers/middleware, запись товаров, frontend flag |
+| Public image URL | IMAGE_HOST/PUBLIC_URL, static mount, Next image config, поисковый DTO |
+| Сеть / rate limits | Compose gateway, Nginx forwarding/location, trust proxy |
+| Env / Node / dependencies | .nvmrc, package-lock, Docker, workflow, runbook, validate |
+| Backup / replacement | Shared lock, maintenance, mounts, индексы, restore drill |
