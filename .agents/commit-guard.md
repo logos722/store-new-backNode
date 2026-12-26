@@ -4,6 +4,8 @@
 `npm run hooks:install`; `prepare` повторяет её после npm install/ci вне CI.
 Без `.git` установка пропускается, в том числе в Docker dependency stage.
 Существующий сторонний hooksPath/pre-commit не перезаписывается.
+На Linux установщик делает hook исполняемым (chmod 755); изменение прав также
+нужно добавить в index перед коммитом, если исходно файл имел режим 100644.
 
 Hook запускает `scripts/pre-commit.mjs`, тот — `npm run validate` через тот же
 Node runtime. На Windows допустим необязательный проектный `.tools` runtime;

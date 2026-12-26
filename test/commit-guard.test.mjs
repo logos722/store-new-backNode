@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, cpSync, chmodSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,15 +26,25 @@ function fixture(t) {
     cpSync(path.join(root, 'scripts', file), path.join(cwd, 'scripts', file));
   }
   cpSync(path.join(root, '.githooks/pre-commit'), path.join(cwd, '.githooks/pre-commit'));
+  // Match a fresh checkout of the tracked 100644 hook, regardless of the
+  // source checkout's permissions (prepare or a Windows mount can change them).
+  chmodSync(path.join(cwd, '.githooks/pre-commit'), 0o644);
   writeFileSync(path.join(cwd, 'scripts/validate.mjs'), 'process.exit(0);\n');
   writeFileSync(path.join(cwd, 'sample.txt'), 'one\n');
   git('add', '.');
   return { cwd, env, git, node, write: (file, value) => writeFileSync(path.join(cwd, file), value) };
 }
-test('installer enables a real successful commit through the hook', t => {
+test('installer enables a real successful commit after staging hook permissions', t => {
   const f = fixture(t);
   assert.equal(f.node('scripts/install-hooks.mjs').status, 0);
   assert.equal(f.git('config', '--local', '--get', 'core.hooksPath').trim(), '.githooks');
+  if (process.platform !== 'win32') {
+    assert.match(f.git('diff', '--summary'), /mode change 100644 => 100755 \.githooks\/pre-commit/);
+    const unstaged = f.node('scripts/pre-commit.mjs');
+    assert.notEqual(unstaged.status, 0);
+    assert.match(unstaged.stderr, /Stage all changes/);
+  }
+  f.git('add', '--', '.githooks/pre-commit');
   assert.doesNotThrow(() => f.git('commit', '--quiet', '-m', 'fixture'));
 });
 test('guard blocks untracked and partially staged files without altering index', t => {
@@ -58,10 +68,14 @@ test('guard blocks skipped worktree changes even when git diff omits them', t =>
 });
 test('failing validation prevents a real commit', t => {
   const f = fixture(t);
-  f.write('scripts/validate.mjs', 'process.exit(7);\n');
+  f.write('scripts/validate.mjs', "console.error('fixture validation failed'); process.exit(7);\n");
   f.git('add', '.');
   assert.equal(f.node('scripts/install-hooks.mjs').status, 0);
-  assert.throws(() => f.git('commit', '--quiet', '-m', 'must fail'));
+  f.git('add', '--', '.githooks/pre-commit');
+  assert.throws(() => f.git('commit', '--quiet', '-m', 'must fail'), error => {
+    assert.match(error.stderr.toString(), /fixture validation failed/);
+    return true;
+  });
   assert.throws(() => f.git('rev-parse', '--verify', 'HEAD'));
 });
 test('guard rejects changes staged during validation', t => {
