@@ -44,10 +44,3 @@ exports.getById = async (req, res) => {
     res.status(500).json({ error: "Internal Server Error" });
   }
 };
-
-// Создать
-exports.create = async (req, res) => {
-  const newProd = new Product(req.body);
-  const saved = await newProd.save();
-  res.status(201).json(saved);
-};

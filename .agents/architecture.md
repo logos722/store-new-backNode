@@ -36,7 +36,7 @@ flowchart LR
 | GET /api/catalog/:category | catalog controller → Product | `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,totalPages,total}` |
 | GET /api/product | product.getAll → Product.find() | Сырая неограниченная выдача; использование frontend не найдено |
 | GET /api/product/:id | product.getById | externalId **или** slug; stock=quantity, characteristics частично отсутствуют в схеме |
-| POST /api/product | product.create | Без авторизации; critical B-01 |
+| POST /api/product | Не опубликован (404) | Запись каталога только через явный XML import; B-01 |
 | GET /api/search | search controller → normalized prefix regex | q/query, page/limit; `{query,page,limit,results}`; stock не возвращается |
 | GET /api/images/image/:path | images controller / filesystem | Controller читает query.path вместо params; B-20 |
 | GET /images/* | express.static(public/images) | Основная раздача файлов; Nginx cache 1d |
@@ -108,7 +108,8 @@ success:true. Ответ после timeout может означать уже �
 
 User хранит normalized email(unique), bcrypt password, name, roles(default user).
 Register проверяет validationResult; login пока не проверяет его. JWT middleware
-проверяет Bearer и подпись, записывает payload в req.user; применяется только к me.
+проверяет Bearer и подпись, записывает payload в req.user; применяется только к me. Публичный POST товара удалён;
+HTTP-создание не поддерживается независимо от роли JWT.
 JWT_SECRET/JWT_EXPIRES_IN читаются из env, сессии/refresh/recovery отсутствуют.
 Frontend IS_AUTH_ENABLED=false скрывает вход; backend endpoints остаются доступны.
 
