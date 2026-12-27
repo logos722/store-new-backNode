@@ -46,3 +46,12 @@ optional fields, duplicate IDs/slug, числа, offers и небезопасн�
 Production wrapper выполняет backup и maintenance; при изменении lifecycle смотри
 [deploy-recovery](../deploy-recovery/SKILL.md). Интеграционный тест должен доказать,
 что ошибка до rename сохраняет старую коллекцию и индексы корректны после успеха.
+
+## Query после B-08
+
+Catalog/search валидируют scalar query до БД; repeated categories — ограниченный
+список, остальные повторы дают 400. Лимиты и пустые страницы:
+[контракт query](../../query-contract.md). Сортировка всегда содержит externalId
+и _id как tie-breaker. Не повышать лимиты под нового потребителя без проверки
+нагрузки; сохранён лимит sitemap 5000. HTTP fixtures и отдельная Mongo suite
+проверяют rejects до БД и соседние страницы без дублей.

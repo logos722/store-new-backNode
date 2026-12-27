@@ -51,6 +51,10 @@ Nginx `/api/web-vitals` направляет в Next отдельно от об�
 
 ## Каталог, поиск и импорт
 
+После B-08 catalog/search используют utils/queryParameters.js: query validation
+до БД, bounded pagination и стабильные tie-breaker externalId/_id.
+Лимиты и сохранённая семантика пустой категории: [query contract](query-contract.md).
+
 Product хранит externalId(unique), name/fullName, slug(index), groupId, category,
 price/currency/unit/unitCode, quantity/inStock, weight/description/image и поля
 name_search/fullName_search. `normalizeRu` обрезает пробелы, приводит к нижнему
