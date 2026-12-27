@@ -351,8 +351,6 @@ const generateOrderExcelFile = async (
 };
 
 exports.createOrder = async (req, res) => {
-  let transporter;
-
   try {
     const { items, customerInfo } = req.body;
     const totalPrice = req.body.total;
@@ -395,45 +393,49 @@ exports.createOrder = async (req, res) => {
     await order.save();
     console.log(`✅ Order saved to DB: ${order._id}`);
 
-    // 5) Создаем транспортер для отправки email
-    try {
-      transporter = createMailTransporter();
-    } catch (transporterError) {
-      console.error("Order notification operation failed");
-      // Заказ сохранен, но email не отправлен - это не критичная ошибка
-      return res.status(201).json({
-        message: "Order created but email notification failed",
-        orderId: order._id,
-        warning: "Email configuration error",
+    return res.status(201).json({
+      success: true,
+      message: "Order created; notification queued",
+      orderId: order._id,
+      orderNumber: order._id,
+      notificationStatus: "pending",
+    });
+  } catch (err) {
+    // Обработка неожиданных ошибок
+    // Различаем типы ошибок для более информативных ответов
+    if (err.name === "ValidationError") {
+      return res.status(400).json({
+        error: "Database validation error",
+        details: Object.values(err.errors).map((e) => e.message),
       });
     }
 
-    // 6) Генерируем Excel файл с заказом
-    // Используем нормализованные items с публичными URL изображений
-    let excelBuffer;
-    try {
-      excelBuffer = await generateOrderExcelFile(
-        order,
-        normalizedItems,
-        totalPrice,
-        customerInfo
-      );
-      console.log(
-        `✅ Excel file generated successfully (${excelBuffer.length} bytes)`
-      );
-    } catch (excelError) {
-      console.error("Order notification operation failed");
-      // Заказ сохранен, но Excel файл не создан - это не критичная ошибка
-      return res.status(201).json({
-        message: "Order created but Excel file generation failed",
-        orderId: order._id,
-        warning: "Failed to generate Excel attachment",
+    if (err.name === "MongoError" || err.name === "MongoServerError") {
+      return res.status(503).json({
+        error: "Database connection error",
+        message: "Please try again later",
       });
     }
 
-    // 7) Отправляем письмо владельцу с прикрепленным Excel файлом
-    try {
-      const emailInfo = await transporter.sendMail({
+    // Общая ошибка сервера
+    return res.status(500).json({
+      error: "Failed to create order",
+      message: "An unexpected error occurred",
+    });
+  }
+};
+
+// Delivery is called only by the durable notification worker, never the HTTP path.
+exports.deliverOrderNotification = async (order) => {
+  const normalizedItems = order.items.map(item => ({
+    ...item.product.toObject(), quantity: item.quantity,
+  }));
+  const customerInfo = order.customerInfo;
+  const totalPrice = order.total;
+  const excelBuffer = await generateOrderExcelFile(order, normalizedItems, totalPrice, customerInfo);
+  const transporter = createMailTransporter();
+  try {
+      await transporter.sendMail({
         from: `"Интернет-магазин" <${process.env.EMAIL_FROM}>`,
         to: process.env.EMAIL_TO,
         subject: `🛒 Новый заказ №${order._id} от ${customerInfo.name}`,
@@ -512,45 +514,5 @@ ${normalizedItems
         ],
       });
 
-      console.log(`✅ Email sent successfully: ${emailInfo.messageId}`);
-    } catch (emailError) {
-      console.error("Order notification operation failed");
-      // Заказ сохранен, но email не отправлен
-      return res.status(201).json({
-        message: "Order created but email notification failed",
-        orderId: order._id,
-        warning: "Failed to send email notification",
-      });
-    }
-
-    // 8) Успешный ответ
-    return res.status(201).json({
-      success: true,
-      message: "Order created and email sent successfully",
-      orderId: order._id,
-      orderNumber: order._id,
-    });
-  } catch (err) {
-    // Обработка неожиданных ошибок
-    // Различаем типы ошибок для более информативных ответов
-    if (err.name === "ValidationError") {
-      return res.status(400).json({
-        error: "Database validation error",
-        details: Object.values(err.errors).map((e) => e.message),
-      });
-    }
-
-    if (err.name === "MongoError" || err.name === "MongoServerError") {
-      return res.status(503).json({
-        error: "Database connection error",
-        message: "Please try again later",
-      });
-    }
-
-    // Общая ошибка сервера
-    return res.status(500).json({
-      error: "Failed to create order",
-      message: "An unexpected error occurred",
-    });
-  }
+  } finally { transporter.close?.(); }
 };

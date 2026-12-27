@@ -51,9 +51,11 @@ app.use("/api/orders", orderRoutes);
 // Запуск
 const PORT = process.env.PORT || 5000;
 if (require.main === module) {
+  const { startNotificationWorker } = require('./utils/orderNotifications');
+  const stopNotifications = startNotificationWorker();
   const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => {
-    server.close(() => mongoose.disconnect().finally(() => process.exit(0)));
+    server.close(() => stopNotifications().finally(() => mongoose.disconnect()).finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 15000).unref();
   });
 }

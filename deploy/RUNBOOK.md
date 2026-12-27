@@ -171,3 +171,9 @@ sudo /opt/gelion/bin/restore-drill.sh SNAPSHOT_ID
 - Действительную внешнюю копию, восстановление из неё, email-уведомления и настройки автоплатежей.
 
 Первые сутки после DNS-переключения проверять ошибки и реальные заказы. Рабочие команды: `docker compose --env-file images.env ps`, `journalctl -u gelion-backup`, `journalctl -u gelion-check`, логи Nginx. Не публиковать логи с данными клиентов и секретами.
+
+## Уведомления заказов
+
+После B-05 HTTP подтверждает сохранение, а SMTP обрабатывает worker.
+Состояния, проверка backlog, ручное восстановление failed и ограничения
+rollback: [инструкция доставки](../.agents/order-notifications.md).

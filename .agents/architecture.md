@@ -86,9 +86,11 @@ sequenceDiagram
   E->>E: validate / normalize images / map DTO
   E->>M: Order.save
   M-->>E: orderId
+  E-->>C: 201 + orderId + notificationStatus pending
+  E->>M: worker atomic claim
   E->>E: XLSX buffer
   E->>S: письмо менеджеру
-  E-->>C: 201 + orderId (возможно warning)
+  E->>M: sent / pending retry / failed
 ```
 
 Вход items плоский (id/name/price/quantity/image), в Order — вложенный product
@@ -97,9 +99,12 @@ snapshot + quantity. Контакты: email/name/phone/city/comment. privacyCon
 и не хранит ключ идемпотентности. Платёжной интеграции здесь нет; frontend сообщает
 о подтверждении менеджером. Политика server pricing/остатков требует согласования.
 
-Уведомление синхронное после save. Сбой конфигурации/Excel/SMTP даёт 201 с warning;
-нет очереди, сохранённого статуса или retry. Успешная ветка дополнительно даёт
-success:true. Ответ после timeout может означать уже сохранённый заказ.
+После B-05 заказ сохраняется вместе с pending notification; 201 + success:true
++ orderId возвращается без ожидания SMTP. Worker в текущем Express-процессе
+захватывает доставку в Mongo, восстанавливает истёкшие lease и делает до пяти
+попыток с backoff. Состояния pending/sending/sent/failed и ручной retry описаны
+в [order-notifications.md](order-notifications.md). Возможен дубликат письма
+после потери SMTP acknowledgement/DB update; гарантии exactly once нет. Ответ после timeout может означать уже сохранённый заказ.
 Актуальная frontend-защита описана в `C:/store-new/.agents/orders-contract.md`:
 реальный orderId обязателен, неоднозначный результат блокирует следующую отправку;
 это временная клиентская мера до B-02. Ссылка — локальный checkout, не переносимая зависимость.

@@ -14,8 +14,9 @@ description: Изменять создание заказа, его DTO и мо�
 - Вход items плоский; сохранение — product snapshot + quantity. total/price сейчас
   присылает клиент, Product не перечитывается. Это долг B-03, не основание объявлять
   сумму подтверждённой сервером. Оплаты здесь нет; UI говорит о подтверждении менеджером.
-- order.save выполняется **до** Excel/SMTP. `201 + строковый orderId` означает
-  сохранённый заказ, в том числе с warning. success:true только в одной ветке.
+- order.save сохраняет pending notification; `201 + success:true + orderId`
+  означает сохранённый заказ, а не доставку SMTP. Worker выполняет Excel/SMTP
+  отдельно; см. [состояния и восстановление](../../order-notifications.md).
   Не меняй success DTO без обновления frontend acceptance logic.
 - Timeout не доказывает отсутствие заказа. Нет серверного idempotency key/lookup.
   Frontend pending marker/Web Lock — временная защита одного клиента;
@@ -41,8 +42,8 @@ description: Изменять создание заказа, его DTO и мо�
 
 ## Проверки
 
-Мокируй Order.save и nodemailer до вызова controller; существующий test/order.test.js
-проверяет сохранение и SMTP failure. Добавляй сценарии invalid nested input,
+HTTP test/order.test.js проверяет save + pending без вызова SMTP.
+notifications.integration.test.cjs проверяет Mongo claims/restart и SMTP/Excel mocks. Добавляй сценарии invalid nested input,
 несогласованной суммы, отказа БД/Excel/SMTP и корректного 201 с warning.
 Конкуренцию/unique index/restart проверяй на изолированной Mongo, не только mock.
 Реальные заказы и письма менеджеру не являются тестовыми fixtures.
