@@ -22,18 +22,16 @@ const ProductSchema = new mongoose.Schema({
   fullName_search: { type: String, index: true },
 });
 
-ProductSchema.pre("save", function (next) {
+ProductSchema.pre("save", function () {
   this.name_search = normalizeRu(this.name);
   this.fullName_search = normalizeRu(this.fullName);
-  next();
 });
 
-ProductSchema.pre("findOneAndUpdate", function (next) {
+ProductSchema.pre("findOneAndUpdate", function () {
   const update = this.getUpdate() || {};
   const set = (update.$set ??= {});
   if (set.name != null) set.name_search = normalizeRu(set.name);
   if (set.fullName != null) set.fullName_search = normalizeRu(set.fullName);
-  next();
 });
 
 ProductSchema.index({ category: 1, inStock: 1, price: 1 });
