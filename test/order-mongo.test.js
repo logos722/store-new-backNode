@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { mkdtemp, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
@@ -84,4 +84,54 @@ test('isolated Mongo: unique index, parallel POST, lost response, restart and no
     } });
     assert.equal((await call(body, createOrder, secondKey)).code, 201);
     assert.equal(await Order.countDocuments({ idempotencyKeyHash: { $exists: true } }), 2);
+    await Order.updateMany({ 'notification.status': { $exists: true } }, { $set: { 'notification.status': 'sent' } });
+    const failedOrder = await Order.create({ total: 42, customerInfo: { email: 'private@example.com' },
+      createdAt: new Date(0), notification: { status: 'pending', attempts: 0, nextAttemptAt: new Date(0) } });
+    const { notificationReport, retryFailedNotification } = require('../services/order-notification-ops');
+    let attempts = 0;
+    let tick = Date.now() + 86400000;
+    for (let i = 0; i < 7; i++) {
+      await deliverOne({ now: new Date(tick), send: async () => { attempts++; throw new Error('private@example.com secret'); } });
+      tick += 3600001;
+    }
+    assert.equal(attempts, 5, 'automatic attempts are bounded');
+    const failed = await Order.findById(failedOrder._id);
+    assert.equal(failed.notification.status, 'failed');
+    assert.equal(failed.notification.attempts, 5);
+    assert.equal(failed.notification.lastErrorCode, 'DELIVERY_FAILED');
+    const report = await notificationReport({ now: new Date(tick) });
+    assert.equal(report.counts.failed, 1);
+    assert.equal(report.attentionRequired, true);
+    assert.doesNotMatch(JSON.stringify(report), /private@example|secret|customerInfo|idempotencyKey|leaseToken/);
+    const cliReport = spawnSync(process.execPath, ['scripts/order-notifications.cjs', 'status', '--check'],
+      { encoding: 'utf8', env: { ...process.env, MONGO_URI: uri } });
+    assert.equal(cliReport.status, 2, cliReport.stderr);
+    assert.equal(JSON.parse(cliReport.stdout).counts.failed, 1);
+    assert.doesNotMatch(cliReport.stdout + cliReport.stderr, /private@example|secret|customerInfo|idempotencyKey|leaseToken/);
+    const beforeRetry = await Order.countDocuments();
+    const retried = await Promise.all([retryFailedNotification(String(failed._id)), retryFailedNotification(String(failed._id))]);
+    assert.equal(retried.filter(Boolean).length, 1);
+    const queued = await Order.findById(failed._id);
+    assert.equal(queued.notification.attemptLimit, 10);
+    assert.equal(queued.notification.attempts, 5);
+    assert.equal(queued.notification.manualRetries, 1);
+    assert.equal(await retryFailedNotification(String(failed._id)), false);
+    await deliverOne({ now: new Date(tick), send: async () => { throw new Error('again'); } });
+    const manualFailure = await Order.findById(failed._id);
+    assert.equal(manualFailure.notification.nextAttemptAt.getTime(), tick + 30000,
+      'manual cycle restarts backoff while preserving lifetime attempts');
+    await deliverOne({ now: new Date(tick + 30000), send: async order => { assert.equal(order.total, 42); } });
+    assert.equal((await Order.findById(failed._id)).notification.status, 'sent');
+    assert.equal(await Order.countDocuments(), beforeRetry);
+    assert.equal(await retryFailedNotification(String(failed._id)), false, 'sent cannot be manually resent');
+    // A crash consumes its claimed attempt; an expired fifth lease cannot send a sixth time.
+    await Order.updateOne({ _id: failed._id }, { $set: { 'notification.status': 'sending',
+      'notification.attempts': 10, 'notification.leaseUntil': new Date(0) } });
+    await deliverOne({ now: new Date(tick), send: async () => { assert.fail('exhausted lease must not send'); } });
+    assert.equal((await Order.findById(failed._id)).notification.status, 'failed');
+    await Order.updateOne({ _id: failed._id }, { $set: { 'notification.status': 'pending',
+      'notification.lastManualRetryAt': new Date(0) } });
+    const stale = await notificationReport({ now: new Date(tick), limit: 1 });
+    assert.equal(stale.stale, 1);
+    assert.equal(stale.records.length, 1);
   });

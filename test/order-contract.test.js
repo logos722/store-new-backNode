@@ -75,9 +75,16 @@ test('email uses persisted rounded snapshot, escaped HTML and xlsx; worker recor
   t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async m => { mail = m; return { accepted: ['fixture'] }; } }));
   await sendOrderEmail(order);
   assert.ok(Buffer.from(mail.attachments[0].content).length > 1000);
+  const workbook = new (require('exceljs').Workbook)();
+  await workbook.xlsx.load(Buffer.from(mail.attachments[0].content));
+  const sheet = workbook.worksheets[0];
+  assert.equal(sheet.getCell('F2').value, '12.35');
+  assert.equal(sheet.getCell('G2').value, '18.53');
+  assert.equal(sheet.getCell('G3').value, '18.53');
   assert.match(mail.html, /&lt;Test&gt;/);
   assert.match(mail.text, /18.53/);
   t.mock.method(Order, 'findOneAndUpdate', async () => order);
+  t.mock.method(Order, 'updateMany', async () => ({}));
   const updates = [];
   t.mock.method(Order, 'updateOne', async (_q, u) => { updates.push(u); });
   await deliverOne({ send: async () => { throw new Error('SMTP offline'); } });

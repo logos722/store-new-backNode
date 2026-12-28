@@ -100,7 +100,7 @@ sequenceDiagram
 Replay возвращает прежний заказ, другой payload — 409. GET /api/orders/result
 с ключом в заголовке возвращает результат без контактов. Worker запускается только
 в main, отправляет pending/retry с lease и восстанавливает expired sending.
-Доставка SMTP at least once; повтор письма не создаёт заказ. Исторические заказы
+Пять попыток на цикл, затем failed. CLI scripts/order-notifications.cjs показывает counts/stale и выдаёт failed новый бюджет без нового заказа. Доставка SMTP at least once; повтор письма не создаёт заказ. Исторические заказы
 без notification state не рассылаются автоматически. Подробный DTO, округление,
 rollout/rollback и проверки — [orders-contract.md](orders-contract.md).
 Frontend checkout — C:/store-new, ветка fix/a-03-a-04; путь не runtime зависимость.

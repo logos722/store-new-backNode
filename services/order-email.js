@@ -269,12 +269,16 @@ const generateOrderExcelFile = async (
 
 
 async function sendOrderEmail(order) {
-  const transporter = createMailTransporter();
+  let transporter;
+  try { transporter = createMailTransporter(); }
+  catch { throw Object.assign(new Error('Notification configuration unavailable'), { notificationCode: 'SMTP_CONFIG' }); }
   try {
     const items = order.items.map(i => ({ ...i.product.toObject(), quantity: i.quantity,
       lineTotal: i.lineTotal, availability: i.availability }));
     const customer = order.customerInfo;
-    const excelBuffer = await generateOrderExcelFile(order, items, order.total, customer);
+    let excelBuffer;
+    try { excelBuffer = await generateOrderExcelFile(order, items, order.total, customer); }
+    catch { throw Object.assign(new Error('Notification attachment unavailable'), { notificationCode: 'EXCEL_FAILED' }); }
     const text = [`Заказ №${order._id}`, ...['name', 'phone', 'email', 'city', 'comment'].map(k => `${k}: ${customer[k] || ''}`),
       ...items.map(i => `${i.id} ${i.name}: ${i.quantity} ${i.unit}, ${i.price} RUB, ${i.lineTotal} RUB (${i.availability})`),
       `Итого: ${order.total} RUB. Заявка без резервирования; наличие подтверждает менеджер.`].join('\n');
@@ -287,6 +291,9 @@ async function sendOrderEmail(order) {
         contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }],
     });
     if (!result.accepted?.length || result.rejected?.length) throw new Error('SMTP recipient not accepted');
+  } catch (error) {
+    if (error.notificationCode === 'EXCEL_FAILED') throw error;
+    throw Object.assign(new Error('Notification delivery unavailable'), { notificationCode: 'SMTP_FAILED' });
   } finally { transporter.close?.(); }
 }
 module.exports = { sendOrderEmail, generateOrderExcelFile };
