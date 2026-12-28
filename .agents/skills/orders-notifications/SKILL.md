@@ -11,17 +11,18 @@ description: Изменять создание заказа, его DTO и мо�
 
 ## Текущие существенные условия
 
-- Вход items плоский; сохранение — product snapshot + quantity. total/price сейчас
-  присылает клиент, Product не перечитывается. Это долг B-03, не основание объявлять
-  сумму подтверждённой сервером. Оплаты здесь нет; UI говорит о подтверждении менеджером.
-- order.save выполняется **до** Excel/SMTP. `201 + строковый orderId` означает
-  сохранённый заказ, в том числе с warning. success:true только в одной ветке.
-  Не меняй success DTO без обновления frontend acceptance logic.
-- Timeout не доказывает отсутствие заказа. Нет серверного idempotency key/lookup.
-  Frontend pending marker/Web Lock — временная защита одного клиента;
-  автоматический retry до серверной гарантии может дублировать заказ.
-- privacyConsent проверяется по truthiness и отбрасывается при сохранении.
-  Не трактуй это как надёжный след согласия; политику хранения согласуй по B-16.
+- Контракт v2: [orders-contract.md](../../orders-contract.md). Вход items id/quantity,
+  Product определяет snapshot и total. Недостаточный/неизвестный stock допускается
+  как заявка с явным статусом, неизвестный товар — 422. Резервирования/оплаты нет.
+- Обязателен UUID v4 Idempotency-Key: partial unique index, fingerprint и pending
+  notification сохраняются с заказом. Replay — 201, другой payload — 409.
+- Lookup по заголовку ключа без контактов. 404 после timeout не разрешает новый ключ.
+  Worker lease/retry отправляет сохранённый снимок без ожидания SMTP в HTTP.
+  Доставка at least once: не обещай exactly once email.
+- privacyConsent только true, сохраняются факт/серверное время. Полный процесс
+  управления согласием/хранением контактов остаётся отдельной задачей B-16.
+- Старый frontend marker без ключа требует ручной сверки. Rollout/rollback требуют
+  согласования клиента и backend по контракту.
 
 ## Как менять
 
@@ -41,7 +42,7 @@ description: Изменять создание заказа, его DTO и мо�
 
 ## Проверки
 
-Мокируй Order.save и nodemailer до вызова controller; существующий test/order.test.js
+Мокируй Order.save и nodemailer до вызова controller; test/order-contract.test.js
 проверяет сохранение и SMTP failure. Добавляй сценарии invalid nested input,
 несогласованной суммы, отказа БД/Excel/SMTP и корректного 201 с warning.
 Конкуренцию/unique index/restart проверяй на изолированной Mongo, не только mock.

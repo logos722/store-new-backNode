@@ -82,27 +82,28 @@ sequenceDiagram
   participant E as Express
   participant M as MongoDB
   participant S as SMTP
-  C->>E: items + total + customerInfo
-  E->>E: validate / normalize images / map DTO
-  E->>M: Order.save
+  C->>E: Idempotency-Key + items id/quantity + customerInfo
+  E->>E: validate / replay lookup / Product snapshot / server total
+  E->>M: Order.save + pending notification (unique key)
   M-->>E: orderId
-  E->>E: XLSX buffer
-  E->>S: письмо менеджеру
-  E-->>C: 201 + orderId (возможно warning)
+  E-->>C: 201 + orderId + server items/total + notification status
+  E->>M: Worker: atomic lease / retry
+  E->>S: письмо менеджеру + XLSX из сохранённого снимка
 ```
 
-Вход items плоский (id/name/price/quantity/image), в Order — вложенный product
-snapshot + quantity. Контакты: email/name/phone/city/comment. privacyConsent
-проверяется, но не сохраняется. Сервер не перечитывает Product, не считает сумму
-и не хранит ключ идемпотентности. Платёжной интеграции здесь нет; frontend сообщает
-о подтверждении менеджером. Политика server pricing/остатков требует согласования.
+Вход items id/quantity, Product определяет сохранённый snapshot и сумму в RUB.
+Согласие принимается только как true, сохраняются факт и серверное время.
+Недостаточный/неизвестный stock допускается с явным статусом как заявка менеджеру;
+неизвестный товар отклоняется. Резервирования и оплаты нет.
 
-Уведомление синхронное после save. Сбой конфигурации/Excel/SMTP даёт 201 с warning;
-нет очереди, сохранённого статуса или retry. Успешная ветка дополнительно даёт
-success:true. Ответ после timeout может означать уже сохранённый заказ.
-Актуальная frontend-защита описана в `C:/store-new/.agents/orders-contract.md`:
-реальный orderId обязателен, неоднозначный результат блокирует следующую отправку;
-это временная клиентская мера до B-02. Ссылка — локальный checkout, не переносимая зависимость.
+Обязательный Idempotency-Key UUID v4: partial unique index и fingerprint запроса.
+Replay возвращает прежний заказ, другой payload — 409. GET /api/orders/result
+с ключом в заголовке возвращает результат без контактов. Worker запускается только
+в main, отправляет pending/retry с lease и восстанавливает expired sending.
+Доставка SMTP at least once; повтор письма не создаёт заказ. Исторические заказы
+без notification state не рассылаются автоматически. Подробный DTO, округление,
+rollout/rollback и проверки — [orders-contract.md](orders-contract.md).
+Frontend checkout — C:/store-new, ветка fix/a-03-a-04; путь не runtime зависимость.
 
 ## Авторизация и неиспользуемые возможности
 
