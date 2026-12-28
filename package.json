@@ -21,7 +21,7 @@
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
     "dotenv": "^17.0.0",
-    "exceljs": "^1.7.0",
+    "exceljs": "4.4.0",
     "express": "^5.1.0",
     "express-rate-limit": "8.7.3",
     "express-validator": "^7.2.1",
@@ -35,7 +35,8 @@
   },
   "overrides": {
     "exceljs": {
-      "uuid": "11.1.1"
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
     }
   }
 }
