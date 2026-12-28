@@ -36,7 +36,7 @@ POST возвращает 201 для сохранённого заказа, вк
 {"success":true,"orderId":"507f1f77bcf86cd799439011","total":18.53,"currency":"RUB","items":[{"id":"externalId","name":"Товар","price":12.35,"quantity":1.5,"lineTotal":18.53,"image":"https://example.com/image.jpg","unit":"м","stock":0,"availability":"on_request"}],"notification":{"status":"pending"}}
 ```
 
-Уведомление: pending/sending/retry/sent. Не отменяет сохранение. Снимок при replay
+Уведомление: pending/sending/retry/sent/failed. Не отменяет сохранение. Снимок при replay
 тот же, статус уведомления может обновиться. Клиент использует server items/total.
 400 — неверный DTO/ключ; 409 IDEMPOTENCY_CONFLICT — другой нормализованный payload
 с тем же ключом; 422 — ошибка товара; 429 — rate limit; 503 ORDER_UNAVAILABLE —
@@ -57,8 +57,8 @@ POST ждёт успешного Order.createIndexes() до записи; оши
 Worker запускается только при node app.js, не при импорте app в тест.
 Раз в 5 секунд берёт одну due-запись через атомарный lease 120 секунд,
 продлевает lease каждые 40 секунд, проверяет token при завершении. Ошибки
-конфигурации/Excel/SMTP дают retry с задержкой от 30 секунд до часа без потери
-заявки. Просроченный sending подхватывается после перезапуска. Email и Excel
+конфигурации/Excel/SMTP дают retry с задержками 30/60/120/240 секунд до пяти попыток без потери
+заявки. Затем failed. Просроченный sending подхватывается с оставшимся бюджетом; исчерпанный lease становится failed без новой отправки. Email и Excel
 используют сохранённый снимок, HTML экранирован, Message-ID стабилен по orderId.
 Доставка at least once: сбой после принятия SMTP до записи sent может дать повторное
 письмо; Message-ID не гарантирует дедупликацию получателем. Заказ остаётся одним.
@@ -93,3 +93,6 @@ validate. В сессии проверен на локальной MongoDB 8.0: 
 replay после reconnect, сохранение перед потерей ответа, partial index со старыми
 заказами, конфликт, неизвестный товар, два worker, expired lease/retry/sent.
 Production не проверен, реальные письма не отправлялись.
+
+Операторские команды, лимиты попыток, переход на failed и приёмка B-02/B-03/B-05 —
+[эксплуатация уведомлений](order-notifications-operations.md).

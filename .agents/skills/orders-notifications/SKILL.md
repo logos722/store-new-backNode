@@ -19,6 +19,10 @@ description: Изменять создание заказа, его DTO и мо�
 - Lookup по заголовку ключа без контактов. 404 после timeout не разрешает новый ключ.
   Worker lease/retry отправляет сохранённый снимок без ожидания SMTP в HTTP.
   Доставка at least once: не обещай exactly once email.
+- После пяти попыток на цикл — failed. Операторский CLI
+  `scripts/order-notifications.cjs` показывает очередь без контактов и атомарно
+  выдаёт failed-уведомлению новый бюджет; attempts сохраняет общее число попыток.
+  Публичный endpoint повторной отправки не добавлять; порядок — в контракте.
 - privacyConsent только true, сохраняются факт/серверное время. Полный процесс
   управления согласием/хранением контактов остаётся отдельной задачей B-16.
 - Старый frontend marker без ключа требует ручной сверки. Rollout/rollback требуют
@@ -44,6 +48,11 @@ description: Изменять создание заказа, его DTO и мо�
 
 Мокируй Order.save и nodemailer до вызова controller; test/order-contract.test.js
 проверяет сохранение и SMTP failure. Добавляй сценарии invalid nested input,
-несогласованной суммы, отказа БД/Excel/SMTP и корректного 201 с warning.
+несогласованной суммы, отказа БД/Excel/SMTP и корректного 201 с notification status.
 Конкуренцию/unique index/restart проверяй на изолированной Mongo, не только mock.
 Реальные заказы и письма менеджеру не являются тестовыми fixtures.
+
+Для B-05: пять автоматических попыток на цикл, затем failed. Операторский CLI
+scripts/order-notifications.cjs показывает counts/stale без контактов и атомарно
+выдаёт failed новый бюджет, сохраняя общее attempts. Порядок ручного восстановления
+и согласованного rollout — в ../../order-notifications-operations.md.
