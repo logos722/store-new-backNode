@@ -17,8 +17,12 @@ API: сверяй состояние зависимостей с GitHub и ко�
 старый replacement после появления постоянного редакторского контента.
 
 AC-02: [storage schemaVersion=2 и порядок индексов](../../catalog-storage.md).
-Новые модели/storage primitives пока не вызываются из HTTP. Не включай создание
-draft до bounded public projection AC-03; raw getAll пока отдаёт документы.
+Storage mutations пока не вызываются из HTTP. AC-03 подключает
+[общий reader](../../catalog-reader.md): default legacy исключает документы новой
+схемы, raw getAll стал bounded DTO. Persistent режим проверен с fixture adapter;
+production references AC-04/11 и coordinated cutover ещё не подключены. Не включай
+draft writers/миграцию на рабочей БД до готовности всего перехода. Меняй composition
+reader одновременно для public handlers и нового заказа; replay должен остаться до pin.
 ProductCard обновляет ту же products на месте, ERP отдельно; повторный импорт
 использует setOnInsert, а не replacement. Подготовка unique slug/registry требует
 preflight и остановленных writers. Не запускай её автоматически при app import.

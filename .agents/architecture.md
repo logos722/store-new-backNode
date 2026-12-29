@@ -32,12 +32,12 @@ flowchart LR
 
 | Mount / route | Обработчик / данные | Потребитель и особенности |
 | --- | --- | --- |
-| GET /api/categories | category controller → Product.distinct(category) | `{categories}`; текстовые категории, не UUID групп |
-| GET /api/catalog/:category | catalog controller → Product | `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,totalPages,total}` |
-| GET /api/product | product.getAll → Product.find() | Сырая неограниченная выдача; использование frontend не найдено |
+| GET /api/categories | category controller → общий catalog reader | `{categories}`; текстовые категории, не UUID групп |
+| GET /api/catalog/:category | catalog controller → общий catalog reader | Legacy `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,limit,totalPages,total}` |
+| GET /api/product | product.getAll → общий catalog reader | Bounded public array, page/limit и metadata headers; использование frontend не найдено |
 | GET /api/product/:id | product.getById | externalId **или** slug; stock=quantity, characteristics частично отсутствуют в схеме |
 | POST /api/product | Не опубликован (404) | Запись каталога только через явный XML import; B-01 |
-| GET /api/search | search controller → normalized prefix regex | q/query, page/limit; `{query,page,limit,results}`; stock не возвращается |
+| GET /api/search | search controller → общий catalog reader, normalized prefix | q/query, page/limit; `{query,page,limit,results}`; общий DTO включает stock |
 | GET /api/images/image/:path | images controller / filesystem | Controller читает query.path вместо params; B-20 |
 | GET /images/* | express.static(public/images) | Основная раздача файлов; Nginx cache 1d |
 | POST /api/orders | order controller → Order, ExcelJS, nodemailer | Сохранение предшествует уведомлению |
@@ -62,7 +62,11 @@ ProductCard — второй view products с draft/published/revision, product_
 catalog_state, import_jobs и registry общего пространства ID/slug. Индексы создаются
 только явным maintenance шагом после collision preflight; legacy поля и URL
 не мигрируются автоматически. Старый replacement отказывает при schemaVersion>=2.
-Новый reader, миграция и переключение активного ERP ещё не подключены.
+AC-03 подключает [общий reader](catalog-reader.md) ко всем public handlers и новому
+заказу. Default остаётся legacy, но bounded DTO и visibility исключают документы
+новой схемы из legacy выдач. Persistent reader с pinned activeImportId реализован
+и проверен изолированно; production reference adapter AC-04/11 и включение нового
+контракта до готовности FE/AC-09/23 закрыты. Миграция и ERP switch не выполнялись.
 
 После B-08 catalog/search используют utils/queryParameters.js: query validation
 до БД, bounded pagination и стабильные tie-breaker externalId/_id.

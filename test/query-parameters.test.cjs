@@ -34,7 +34,7 @@ test('validated values drive filters, bounds, finite metadata and stable sorting
   t.mock.method(Product, 'find', value => {
     filter = value;
     const chain = {sort(value) {sort = value; return this;}, skip(value) {skip = value; return this;},
-      select() {return this;}, lean() {return this;}, limit(value) {limit = value; return Promise.resolve([]);}};
+      select() {return this;}, lean() {return Promise.resolve([]);}, limit(value) {limit = value; return this;}};
     return chain;
   });
   const server = app.listen(0, '127.0.0.1');
@@ -47,7 +47,7 @@ test('validated values drive filters, bounds, finite metadata and stable sorting
   assert.equal(body.totalPages, 3);
   assert.equal(body.page, 4);
   assert.deepEqual(body.products, []);
-  assert.deepEqual(filter, {groupId: 'group', category: {$in: ['a','b']}, price: {$gte: 0, $lte: 0}, quantity: {$gt: 0}});
+  assert.deepEqual(filter, {groupId: 'group', category: {$in: ['a','b']}, price: {$ne: null, $gte: 0, $lte: 0}, quantity: {$gt: 0}, schemaVersion: {$exists: false}});
   assert.deepEqual(sort, {price: -1, externalId: 1, _id: 1});
   assert.equal(skip, 30); assert.equal(limit, 10);
   assert.equal((await fetch(base + '/catalog/group?limit=5000&inStock=0')).status, 200);
