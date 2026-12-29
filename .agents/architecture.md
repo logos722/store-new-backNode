@@ -28,7 +28,8 @@ flowchart LR
 ## HTTP entrypoints
 
 Все routes подключены в `app.js`. Express 5 обрабатывает rejected promises,
-но единого JSON error middleware пока нет.
+инфраструктурные ошибки обрабатывает middleware/http-errors.js. Request ID и
+совместимость бизнес-DTO описаны в [http-errors.md](http-errors.md).
 
 | Mount / route | Обработчик / данные | Потребитель и особенности |
 | --- | --- | --- |
