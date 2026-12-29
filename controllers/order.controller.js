@@ -1,5 +1,5 @@
 const Order = require('../models/order.model');
-const Product = require('../models/product.model');
+const catalog = require('../services/catalog-reader');
 const { parseRequest, keyDigest, digest, snapshot, confirmation, HttpError } = require('../services/order-contract');
 const { ensureOrderIndexes } = require('../services/order-indexes');
 
@@ -16,7 +16,8 @@ exports.createOrder = async (req, res) => {
       return res.status(201).json(confirmation(order));
     };
     if (existing) return reply(existing);
-    const products = await Product.find({ externalId: { $in: request.items.map(i => i.id) } }).lean();
+    const reader = await catalog.pin();
+    const products = await reader.orderProducts(request.items.map(item => item.id));
     const priced = snapshot(request.items, products);
     try {
       const order = await new Order({ ...priced, customerInfo: request.customerInfo,

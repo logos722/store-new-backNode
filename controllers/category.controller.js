@@ -1,15 +1,10 @@
-const Product = require("../models/product.model");
+const catalog = require('../services/catalog-reader');
+const {failure} = require('../utils/catalogResponse');
 
-// GET /api/categories
-exports.list = async (req, res) => {
+exports.list = async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
-    // distinct вернёт только непустые значения
-    const categories = await Product.distinct("category", {
-      category: { $ne: null },
-    });
-    res.json({ categories });
-  } catch (err) {
-    console.error("Categories fetch failed");
-    res.status(500).json({ error: "Internal Server Error" });
-  }
+    const reader = await catalog.pin();
+    res.json({categories: await reader.categories()});
+  } catch (error) { failure(res, error); }
 };

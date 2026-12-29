@@ -1,46 +1,32 @@
-const { host } = require("../constants/url");
-const Product = require("../models/product.model");
+const catalog = require('../services/catalog-reader');
+const {QueryError, allowed, pagination} = require('../utils/queryParameters');
+const {metadata, failure} = require('../utils/catalogResponse');
 
-// Получить все
 exports.getAll = async (req, res) => {
-  const products = await Product.find();
-  res.json(products);
+  res.set('Cache-Control', 'no-store');
+  try {
+    allowed(req.query, ['page', 'limit']);
+    const options = {...pagination(req.query, 20, 100), sort: {name: 1, externalId: 1, _id: 1}};
+    const reader = await catalog.pin();
+    const {products, total} = await reader.page(options);
+    res.set({
+      'X-Page': String(options.page), 'X-Limit': String(options.limit),
+      'X-Total': String(total), 'X-Total-Pages': String(Math.ceil(total / options.limit)),
+    });
+    if (reader.version) res.set({'X-Catalog-Contract-Version': '1', 'X-Catalog-Version': reader.version});
+    res.json(products);
+  } catch (error) { failure(res, error); }
 };
 
-// Получить по ID
 exports.getById = async (req, res) => {
-  const identifier = req.params.id;
-
+  res.set('Cache-Control', 'no-store');
   try {
-    const prod = await Product.findOne({
-      $or: [{ externalId: identifier }, { slug: identifier }],
-    });
-    if (!prod) {
-      return res.status(404).json({ error: "Product not found" });
-    }
-    const imageUrl = prod.image
-      ? `${host}/images/${prod.image.replace(/^\//, "")}`
-      : null;
-
-    res.json({
-      id: prod.externalId,
-      name: prod.name,
-      description: prod.description,
-      fullName: prod.fullName,
-      price: prod.price,
-      stock: prod.quantity,
-      slug: prod.slug,
-      groupId: prod.groupId,
-      category: prod.category,
-      image: imageUrl,
-      characteristics: {
-        Вес: String(prod.weight),
-        ВидНоменклатуры: prod._doc["ЗначенияРеквизитов"]?.ВидНоменклатуры, // если сохраняли
-        ТипНоменклатуры: prod._doc["ЗначенияРеквизитов"]?.ТипНоменклатуры,
-      },
-    });
-  } catch (err) {
-    console.error("Product lookup failed");
-    res.status(500).json({ error: "Internal Server Error" });
-  }
+    const identifier = req.params.id;
+    if (typeof identifier !== 'string' || !identifier || identifier.length > 200)
+      throw new QueryError('Invalid identifier');
+    const reader = await catalog.pin();
+    const product = await reader.detail(identifier);
+    if (!product) return res.status(404).json({code: 'PRODUCT_NOT_FOUND', error: 'Product not found'});
+    res.json({...product, ...metadata(reader)});
+  } catch (error) { failure(res, error); }
 };

@@ -11,7 +11,9 @@ app.disable("x-powered-by");
 // Only the host gateway running Nginx and local development connections.
 app.set("trust proxy", ["loopback", "172.30.55.1"]);
 // Middleware
-app.use(cors({ origin: process.env.PUBLIC_URL || "https://gelionaqua.ru" }));
+app.use(cors({ origin: process.env.PUBLIC_URL || "https://gelionaqua.ru",
+  exposedHeaders: ['X-Catalog-Contract-Version', 'X-Catalog-Version', 'X-Page', 'X-Limit', 'X-Total', 'X-Total-Pages'],
+}));
 app.use(express.json({ limit: "256kb" }));
 app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
 app.get("/health/ready", async (_req, res) => {

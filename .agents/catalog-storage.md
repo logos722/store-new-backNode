@@ -1,8 +1,9 @@
 # AC-02: постоянное хранилище каталога
 
 Реализация [#45](https://github.com/logos722/store-new-backNode/issues/45), schemaVersion **2**.
-Это расширение хранилища. Действующие routes, DTO, Product model и reader не
-переключены; новые модели не подключены к app и автоматически не создают коллекции
+Это расширение хранилища. На этапе AC-02 routes/DTO/reader не переключались;
+AC-03 добавляет [общий reader с закрытым persistent cutover](catalog-reader.md).
+Новые модели автоматически не создают коллекции
 или индексы. Начальная миграция, публикация, ERP apply/worker и rollout — AC-03/09/12/23.
 Новых HTTP endpoints в AC-02 нет. Номер схемы независим от contractVersion API.
 
@@ -94,9 +95,10 @@ unique, partial `{slug:{$type:'string'}}`, collation simple. Существую�
 
 1. Выпустить расширение без новых mutations, сохранить действующий reader. Проверить
    backup/restore на изолированной копии, ID/URL, коллизии и реальные индексы.
-2. Реализовать bounded public projection AC-03 **до первой записи draft**: старый
-   raw GET `/api/product` возвращает документы и пока не защищает draft/авторов.
-   Не вызывать storage operations на рабочей БД с текущими routes.
+2. Bounded public projection AC-03 реализована **до первой записи draft**:
+   GET `/api/product` отдаёт DTO, legacy режим исключает schemaVersion документы.
+   Persistent reader ещё не включён, поэтому не вызывать storage mutations на
+   рабочей БД до согласованного cutover и готовности зависимостей.
 3. AC-23 под maintenance lock останавливает все старые writers, повторяет preflight,
    выполняет prepareCatalogStorage. Затем **до записи контента** создаёт singleton
    schemaVersion=2 (catalogVersion — непрозрачный token, activeImportId пока null).

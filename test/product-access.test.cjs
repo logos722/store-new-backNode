@@ -6,8 +6,10 @@ const app = require('../app');
 
 test('public product API rejects writes regardless of claimed role; reads remain available', async t => {
   const save = t.mock.method(Product.prototype, 'save', async () => ({ externalId: 'fixture' }));
-  const find = t.mock.method(Product, 'find', async () => []);
-  const lookup = t.mock.method(Product, 'findOne', async () => null);
+  const find = t.mock.method(Product, 'find', () => ({select() {return this;}, sort() {return this;},
+    skip() {return this;}, limit() {return this;}, lean: async () => []}));
+  t.mock.method(Product, 'countDocuments', async () => 0);
+  const lookup = t.mock.method(Product, 'findOne', () => ({select() {return this;}, lean: async () => null}));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -40,5 +42,5 @@ test('public product API rejects writes regardless of claimed role; reads remain
   assert.deepEqual(await response.json(), []);
   assert.equal(find.mock.callCount(), 1);
   assert.equal((await fetch(base + '/missing')).status, 404);
-  assert.equal(lookup.mock.callCount(), 1);
+  assert.equal(lookup.mock.callCount(), 2, 'externalId lookup precedes slug fallback');
 });

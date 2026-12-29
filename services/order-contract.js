@@ -39,6 +39,8 @@ function snapshot(items, products) {
   const lines = items.map(item => {
     const p = byId.get(item.id);
     if (!p) throw new HttpError(422, 'UNKNOWN_PRODUCT');
+    if (p.reason === 'ERP_MISSING') throw new HttpError(422, 'PRODUCT_UNAVAILABLE');
+    if (p.reason === 'INVALID_ERP_DATA') throw new HttpError(422, 'INVALID_PRODUCT_PRICE');
     if (!Number.isFinite(p.price) || p.price < 0 || p.price > 1_000_000_000 ||
       (p.currency && !['RUB', 'RUR', 'руб', 'руб.', '643'].includes(p.currency)))
       throw new HttpError(422, 'INVALID_PRODUCT_PRICE');
@@ -71,4 +73,4 @@ function confirmation(order) {
       image: i.product.image, unit: i.product.unit, quantity: i.quantity, lineTotal: i.lineTotal,
       availability: i.availability, stock: i.stock })), notification: { status: order.notification.status } };
 }
-module.exports = { HttpError, parseRequest, keyDigest, digest, snapshot, confirmation };
+module.exports = { HttpError, parseRequest, keyDigest, digest, snapshot, confirmation, toMinor };

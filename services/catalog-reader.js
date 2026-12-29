@@ -1,0 +1,215 @@
+const Product = require('../models/product.model');
+const {ProductCard, CatalogState} = require('../models/catalog-storage.model');
+const {host} = require('../constants/url');
+const {toMinor} = require('./order-contract');
+
+class CatalogUnavailable extends Error {
+  constructor() { super('Catalog unavailable'); this.code = 'CATALOG_UNAVAILABLE'; }
+}
+
+// Until the coordinated cutover, migrated cards must never fall back to legacy fields.
+const legacyVisibility = {schemaVersion: {$exists: false}};
+const legacyFields = 'externalId slug name fullName description price currency quantity unit unitCode groupId category image weight';
+const legacyImage = image => image ? `${host}/images/${image.replace(/^\//, '')}` : null;
+
+function legacyDto(product) {
+  return {
+    id: product.externalId, slug: product.slug || product.externalId, name: product.name,
+    fullName: product.fullName ?? null, description: product.description ?? '',
+    price: product.price ?? null, stock: product.quantity ?? null,
+    currency: product.currency ?? null, unit: product.unit ?? null, unitCode: product.unitCode ?? null,
+    groupId: product.groupId ?? null, category: product.category ?? '',
+    image: legacyImage(product.image), inStock: product.quantity > 0,
+    characteristics: product.weight == null ? {} : {Вес: String(product.weight)},
+  };
+}
+
+function publicDto(product) {
+  const content = product.published.content;
+  if (typeof product.category !== 'string' || !Array.isArray(product.categoryPath)
+    || !product.categoryPath.length || product.categoryPath.at(-1) !== content.categoryId
+    || !Array.isArray(product.gallery) || !Array.isArray(product.attributes))
+    throw new CatalogUnavailable();
+  const gallery = (product.gallery || []).map(asset => ({id: asset.id, url: asset.url, alt: asset.alt}));
+  return {
+    id: product.externalId, slug: product.slug || product.externalId, name: content.name,
+    fullName: product.erp?.sourceName ?? null, description: content.description || '',
+    article: product.erp?.article ?? null, price: product.price, currency: 'RUB',
+    stock: product.quantity, unit: product.erp?.unit ?? null, unitCode: product.erp?.unitCode ?? null,
+    inStock: product.canPurchase && product.quantity > 0,
+    availability: product.canPurchase ? (product.quantity > 0 ? 'available' : 'on_request') : 'unavailable',
+    canPurchase: product.canPurchase, reason: product.reason,
+    groupId: product.erp?.groupId ?? null, category: product.category,
+    categoryId: content.categoryId, categoryPath: product.categoryPath,
+    image: gallery[0]?.url ?? null, gallery,
+    attributes: (product.attributes || []).map(value => ({
+      definitionId: value.definitionId, type: value.type, value: value.value,
+      ...(value.type === 'number' ? {unit: value.unit ?? null} : {}),
+    })),
+    characteristics: product.characteristics || {}, publishedRevision: product.published.revision,
+  };
+}
+
+function catalogFilter(options, groupId) {
+  const filter = {};
+  if (groupId !== undefined) filter.groupId = groupId;
+  if (options.category !== undefined) filter.category = options.category;
+  if (options.categories) filter.category = {$in: options.categories};
+  if (options.minPrice !== undefined || options.maxPrice !== undefined) {
+    filter.price = {$ne: null};
+    if (options.minPrice !== undefined) filter.price.$gte = options.minPrice;
+    if (options.maxPrice !== undefined) filter.price.$lte = options.maxPrice;
+  }
+  if (options.inStock) filter.quantity = {$gt: 0};
+  return filter;
+}
+
+function normalizedSearch(field) {
+  // Mongo $toLower guarantees ASCII only. Normalize Cyrillic explicitly as normalizeRu does.
+  const stringValue = {$cond: [{$eq: [{$type: field}, 'string']}, field, '']};
+  let expression = {$toLower: {$trim: {input: stringValue}}};
+  for (const letter of 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ') {
+    expression = {$replaceAll: {input: expression, find: letter, replacement: letter.toLowerCase()}};
+  }
+  return {$replaceAll: {input: expression, find: 'ё', replacement: 'е'}};
+}
+
+function createCatalogReader({mode = 'legacy', references, stateModel = CatalogState,
+  cardModel = ProductCard, legacyModel = Product} = {}) {
+  async function pin() {
+    if (mode === 'legacy') return legacyReader(legacyModel);
+    if (mode !== 'persistent' || typeof references?.pin !== 'function') throw new CatalogUnavailable();
+    // Exactly one pointer read. No subsequent query reads catalog_state.
+    const state = await stateModel.findById('catalog').lean();
+    if (state?.schemaVersion !== 2 || !state.activeImportId || !state.catalogVersion)
+      throw new CatalogUnavailable();
+    // The writer may select only complete immutable snapshots. Keep old snapshots
+    // until readers finish; AC-09 owns readiness validation and retention.
+    const referenceReader = await references.pin({
+      activeImportId: state.activeImportId, catalogVersion: state.catalogVersion,
+    });
+    if (!Array.isArray(referenceReader?.stages) || typeof referenceReader.categoryMatch !== 'function')
+      throw new CatalogUnavailable();
+    return persistentReader(cardModel, state, referenceReader);
+  }
+  return {pin};
+}
+
+function legacyReader(model) {
+  const visible = filter => ({...filter, ...legacyVisibility});
+  return {
+    version: null,
+    async detail(identifier) {
+      const byId = await model.findOne(visible({externalId: identifier})).select(legacyFields).lean();
+      const product = byId || await model.findOne(visible({slug: identifier})).select(legacyFields).lean();
+      return product ? legacyDto(product) : null;
+    },
+    async page(options, groupId) {
+      const filter = visible(catalogFilter(options, groupId));
+      const total = await model.countDocuments(filter);
+      const products = await model.find(filter).select(legacyFields).sort(options.sort)
+        .skip(options.skip).limit(options.limit).lean();
+      return {total, products: products.map(legacyDto)};
+    },
+    async search(prefix, options) {
+      const products = await model.find(visible({$or: [{name_search: prefix}, {fullName_search: prefix}]}))
+        .select(legacyFields).sort({name: 1, externalId: 1, _id: 1})
+        .skip(options.skip).limit(options.limit).lean();
+      return products.map(legacyDto);
+    },
+    categories: () => model.distinct('category', visible({category: {$nin: [null, '']}})),
+    async orderProducts(ids) {
+      return model.find(visible({externalId: {$in: ids}})).lean();
+    },
+  };
+}
+
+function persistentReader(model, state, references) {
+  // references supplies read-only aggregation stages from AC-04/11. They use
+  // published.content exclusively, never draft or mutable ERP pointers.
+  const published = {
+    schemaVersion: 2,
+    'published.revision': {$gte: 1},
+    'published.content.name': {$type: 'string', $ne: ''},
+  };
+  const joinErp = [
+    {$lookup: {from: 'product_erp', localField: 'externalId', foreignField: 'externalId',
+      pipeline: [{$match: {importId: state.activeImportId, schemaVersion: 2}},
+        {$project: {_id: 0, sourceName: 1, article: 1, price: 1, currency: 1, quantity: 1,
+          unit: 1, unitCode: 1, groupId: 1, priceTypeId: 1}}], as: 'erp'}},
+    {$set: {erp: {$arrayElemAt: ['$erp', 0]}}},
+    {$set: {canPurchase: {$and: [
+      {$isNumber: '$erp.price'}, {$gte: ['$erp.price', 0]}, {$lte: ['$erp.price', 1e9]},
+      {$isNumber: '$erp.quantity'}, {$gte: ['$erp.quantity', 0]}, {$lte: ['$erp.quantity', Number.MAX_VALUE]},
+      {$eq: ['$erp.currency', 'RUB']},
+      {$eq: [{$type: '$erp.sourceName'}, 'string']}, {$ne: ['$erp.sourceName', '']},
+      {$eq: [{$type: '$erp.priceTypeId'}, 'string']}, {$ne: ['$erp.priceTypeId', '']},
+      {$eq: [{$type: '$erp.unit'}, 'string']}, {$ne: ['$erp.unit', '']},
+      {$eq: [{$type: '$erp.unitCode'}, 'string']}, {$ne: ['$erp.unitCode', '']},
+    ]}}},
+    {$set: {
+      price: {$cond: ['$canPurchase', '$erp.price', null]},
+      quantity: {$cond: ['$canPurchase', '$erp.quantity', null]},
+      reason: {$cond: ['$canPurchase', null,
+        {$cond: [{$eq: [{$type: '$erp'}, 'missing']}, 'ERP_MISSING', 'INVALID_ERP_DATA']}]},
+      name: '$published.content.name',
+    }},
+  ];
+  const base = (filter = {}) => [
+    {$match: {$and: [published, filter]}},
+    {$project: {_id: 1, externalId: 1, slug: 1, published: {revision: 1, content: 1}}},
+    ...joinErp,
+    ...references.stages,
+  ];
+  const aggregate = pipeline => model.aggregate(pipeline).collation({locale: 'simple'});
+  const dto = product => {
+    const result = publicDto(product);
+    if (result.price !== null) result.price = toMinor(result.price) / 100;
+    if (result.reason === 'INVALID_ERP_DATA') console.error('Catalog contains invalid active ERP data');
+    return result;
+  };
+  return {
+    version: state.catalogVersion,
+    async detail(identifier) {
+      let products = await aggregate([...base({externalId: identifier}), {$limit: 1}]);
+      if (!products.length) products = await aggregate([...base({slug: identifier}), {$limit: 1}]);
+      return products.length ? dto(products[0]) : null;
+    },
+    async page(options, category) {
+      const filter = catalogFilter(options);
+      const categoryMatch = category === undefined ? {} : await references.categoryMatch(category);
+      if (categoryMatch === null) return {total: 0, products: [], unknownCategory: true};
+      const sort = options.sort;
+      const sortStages = Object.hasOwn(sort, 'price')
+        ? [{$set: {priceMissing: {$cond: [{$eq: ['$price', null]}, 1, 0]}}},
+          {$sort: {priceMissing: 1, ...sort}}]
+        : [{$sort: sort}];
+      const [result] = await aggregate([...base(categoryMatch), {$match: filter}, {$facet: {
+        metadata: [{$count: 'total'}],
+        products: [...sortStages, {$skip: options.skip}, {$limit: options.limit}],
+      }}]);
+      return {total: result.metadata[0]?.total || 0, products: result.products.map(dto)};
+    },
+    async search(prefix, options) {
+      // Publication owns the name: legacy search fields and ERP names cannot expose drafts.
+      const products = await aggregate([...base(), {$set: {
+        searchName: normalizedSearch('$name'), searchFullName: normalizedSearch('$erp.sourceName'),
+      }}, {$match: {$or: [{searchName: prefix}, {searchFullName: prefix}]}},
+        {$sort: {name: 1, externalId: 1, _id: 1}},
+        {$skip: options.skip}, {$limit: options.limit}]);
+      return products.map(dto);
+    },
+    async categories() {
+      const values = await aggregate([...base(), {$match: {category: {$type: 'string', $ne: ''}}},
+        {$group: {_id: '$category'}}, {$sort: {_id: 1}}]);
+      return values.map(value => value._id);
+    },
+    async orderProducts(ids) {
+      const products = await aggregate([...base({externalId: {$in: ids}})]);
+      return products.map(product => ({...dto(product), externalId: product.externalId,
+        quantity: product.quantity}));
+    },
+  };
+}
+
+module.exports = {...createCatalogReader(), createCatalogReader, CatalogUnavailable};
