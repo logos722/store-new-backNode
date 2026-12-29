@@ -4,29 +4,22 @@ const ExcelJS = require('exceljs');
 const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const Order = require('../models/order.model');
-const controller = require('../controllers/order.controller');
+const {sendOrderEmail} = require('../services/order-email');
 const auth = require('../middleware/auth.middleware');
 
 test('upgraded ExcelJS round-trips the actual order attachment and patched archive parser', async t => {
-  const order = new Order({items: [{product: {id: 'fixture', name: 'Труба & фитинг', price: 12.5}, quantity: 2}], total: 25,
+  const order = new Order({items: [{product: {id: 'fixture', name: 'Труба & фитинг', price: 12.5},
+    quantity: 2, lineTotal: 25, availability: 'available'}], total: 25, currency: 'RUB',
     customerInfo: {name: 'Fixture', email: 'fixture@example.invalid', phone: '79990000000', city: 'Москва'}});
-  t.mock.method(Order.prototype, 'save', async function() { return this; });
   let attachment;
   t.mock.method(nodemailer, 'createTransport', () => ({sendMail: async message => {
-    attachment = message.attachments[0].content; return {};
+    attachment = message.attachments[0].content; return {accepted: ['fixture']};
   }, close() {}}));
   for (const key of ['SMTP_HOST','SMTP_PORT','SMTP_USER','SMTP_PASS','EMAIL_FROM','EMAIL_TO']) {
     const old = process.env[key]; process.env[key] = key === 'SMTP_PORT' ? '465' : 'fixture';
     t.after(() => { if (old === undefined) delete process.env[key]; else process.env[key] = old; });
   }
-  if (controller.deliverOrderNotification) await controller.deliverOrderNotification(order);
-  else {
-    const res = {status(code) {this.code = code; return this;}, json(body) {this.body = body; return this;}};
-    await controller.createOrder({body: {items: [{id: 'fixture', name: 'Труба & фитинг', price: 12.5, quantity: 2}], total: 25,
-      customerInfo: {...order.customerInfo.toObject(), privacyConsent: true}}}, res);
-    assert.equal(res.code, 201);
-    assert.equal(res.body.success, true);
-  }
+  await sendOrderEmail(order);
   assert.ok(attachment.length > 1000);
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(attachment);
