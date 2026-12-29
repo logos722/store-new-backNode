@@ -159,3 +159,9 @@ GitHub monitor — опциональный внешний health/TLS check с �
 | Сеть / rate limits | Compose gateway, Nginx forwarding/location, trust proxy |
 | Env / Node / dependencies | .nvmrc, package-lock, Docker, workflow, runbook, validate |
 | Backup / replacement | Shared lock, maintenance, mounts, индексы, restore drill |
+
+## Auth input B-13
+
+Register/login применяют единый trim+lowercase email и validators до IO.
+Duplicate key контролируется независимо от precheck; login проверяет JWT config
+до User.findOne. Ограничения/ошибки/совместимость описаны в auth-access skill.

@@ -7,11 +7,11 @@ const authMiddleware = require("../middleware/auth.middleware");
 router.post(
   "/register",
   [
-    body("email").isEmail().withMessage("Некорректный email"),
-    body("password")
-      .isLength({ min: 6 })
+    body("email").isString().bail().trim().isLength({ max: 254 }).isEmail().toLowerCase(),
+    body("password").isString().bail()
+      .isLength({ min: 6, max: 1024 })
       .withMessage("Пароль минимум 6 символов"),
-    body("name").notEmpty().withMessage("Введите имя"),
+    body("name").isString().bail().trim().isLength({ min: 1, max: 200 }),
   ],
   ctrl.register
 );
@@ -19,7 +19,8 @@ router.post(
 // Логин
 router.post(
   "/login",
-  [body("email").isEmail(), body("password").notEmpty()],
+  [body("email").isString().bail().trim().isLength({ max: 254 }).isEmail().toLowerCase(),
+   body("password").isString().bail().isLength({ min: 1, max: 1024 })],
   ctrl.login
 );
 
