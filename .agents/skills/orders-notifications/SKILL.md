@@ -56,3 +56,7 @@ description: Изменять создание заказа, его DTO и мо�
 scripts/order-notifications.cjs показывает counts/stale без контактов и атомарно
 выдаёт failed новый бюджет, сохраняя общее attempts. Порядок ручного восстановления
 и согласованного rollout — в ../../order-notifications-operations.md.
+
+B-06: services/order-email.js экранирует весь plain text перед HTML <pre>.
+Регрессия test/email-escaping.test.cjs проверяет пять полей контактов и товар,
+спецсимволы/ссылки, отсутствие новых HTML-элементов и исходные text/XLSX значения.
