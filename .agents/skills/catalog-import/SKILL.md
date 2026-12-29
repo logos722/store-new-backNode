@@ -16,6 +16,13 @@ API: сверяй состояние зависимостей с GitHub и ко�
 реализации. Миграция и production cutover требуют отдельного запроса; не запускай
 старый replacement после появления постоянного редакторского контента.
 
+AC-02: [storage schemaVersion=2 и порядок индексов](../../catalog-storage.md).
+Новые модели/storage primitives пока не вызываются из HTTP. Не включай создание
+draft до bounded public projection AC-03; raw getAll пока отдаёт документы.
+ProductCard обновляет ту же products на месте, ERP отдельно; повторный импорт
+использует setOnInsert, а не replacement. Подготовка unique slug/registry требует
+preflight и остановленных writers. Не запускай её автоматически при app import.
+
 ## Идентификаторы и DTO
 
 - externalId — публичный ID товара; Mongo `_id` — внутренний. getById принимает
