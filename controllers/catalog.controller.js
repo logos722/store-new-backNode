@@ -1,90 +1,29 @@
 const { host } = require("../constants/url");
 const Product = require("../models/product.model");
+const { QueryError, catalogParameters } = require("../utils/queryParameters");
 
 exports.getByCategory = async (req, res) => {
   try {
     const groupId = req.params.category; // на самом деле это UUID группы
+    if (typeof groupId !== 'string' || !groupId || groupId.length > 200) throw new QueryError('Invalid group');
 
-    const {
-      page = 1,
-      limit = 10,
-      minPrice,
-      maxPrice,
-      inStock,
-      categories: categoryFilters,
-      sort,
-    } = req.query;
-
-    // Парсим page и limit из query-параметров
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.max(1, parseInt(limit, 10));
-    const skip = (pageNum - 1) * limitNum;
-
+    const options = catalogParameters(req.query);
+    const {page: pageNum, limit: limitNum, skip} = options;
     const filter = { groupId };
-
-    // Опционально: текстовая категория из query ?category=...
-    if (req.query.category) {
-      filter.category = req.query.category;
-    }
-
-    // Фильтрация по цене
-    if (minPrice || maxPrice) {
+    if (options.category !== undefined) filter.category = options.category;
+    if (options.categories) filter.category = { $in: options.categories };
+    if (options.minPrice !== undefined || options.maxPrice !== undefined) {
       filter.price = {};
-      if (minPrice) filter.price.$gte = Number(minPrice);
-      if (maxPrice) filter.price.$lte = Number(maxPrice);
+      if (options.minPrice !== undefined) filter.price.$gte = options.minPrice;
+      if (options.maxPrice !== undefined) filter.price.$lte = options.maxPrice;
     }
-
-    // Фильтр по наличию
-    if (inStock == 1) {
-      filter.quantity = { $gt: 0 };
-    }
-
-    // Фильтр по списку дополнительных категорий
-    if (req.query.categories) {
-      let cats = req.query.categories;
-      if (!Array.isArray(cats)) cats = [cats];
-      filter.category = { $in: cats };
-    }
-
-    if (categoryFilters) {
-      const arr = Array.isArray(categoryFilters)
-        ? categoryFilters
-        : [categoryFilters];
-      filter.category = { $in: arr };
-    }
-
-    // Построение параметров сортировки
-    let sortObj = {};
-    switch (sort) {
-      case "price-asc":
-        sortObj.price = 1;
-        break;
-      case "price-desc":
-        sortObj.price = -1;
-        break;
-      case "name-asc":
-        sortObj.name = 1;
-        break;
-      case "name-desc":
-        sortObj.name = -1;
-        break;
-      default:
-        // оставляем без сортировки
-        break;
-    }
+    if (options.inStock) filter.quantity = { $gt: 0 };
 
     // Общее число товаров
     const total = await Product.countDocuments(filter);
 
-    // const prods = await Product.find(filter).skip(skip).limit(limit);
-    // Запрос с учётом сортировки, пропуска и лимита
-    let query = Product.find(filter);
-    if (Object.keys(sortObj).length) {
-      query = query.sort(sortObj);
-    }
-    const prods = await query.skip(skip).limit(limitNum);
-
-    if (!prods.length) {
+    const prods = await Product.find(filter).sort(options.sort).skip(skip).limit(limitNum);
+    if (total === 0) {
       return res.status(404).json({ error: "Category not found" });
     }
     const products = prods.map((p) => ({
@@ -98,10 +37,11 @@ exports.getByCategory = async (req, res) => {
       inStock: p.quantity > 0 ? true : false,
     }));
 
-    const totalPages = Math.ceil(total / limit);
+    const totalPages = Math.ceil(total / limitNum);
 
     res.json({ category: groupId, products, page: pageNum, totalPages, total });
   } catch (err) {
+    if (err instanceof QueryError) return res.status(400).json({ code: "INVALID_QUERY", error: err.message });
     console.error("Catalog lookup failed");
     res.status(500).json({ error: "Internal Server Error" });
   }
