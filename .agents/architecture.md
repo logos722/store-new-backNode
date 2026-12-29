@@ -51,6 +51,12 @@ Nginx `/api/web-vitals` направляет в Next отдельно от об�
 
 ## Каталог, поиск и импорт
 
+Планируемый переход к постоянному редакторскому каталогу: [AC-01](plans/admin-catalog.md),
+[public contract v1](contracts/admin-catalog-public-v1.md),
+[admin contract v1](contracts/admin-catalog-admin-v1.md). Это спецификация для
+AC-02…24, а не описание работающих endpoints/миграции. Текущий поток ниже остаётся
+действующим до согласованного BE/FE cutover; production в AC-01 не проверялся.
+
 После B-08 catalog/search используют utils/queryParameters.js: query validation
 до БД, bounded pagination и стабильные tie-breaker externalId/_id.
 Лимиты и сохранённая семантика пустой категории: [query contract](query-contract.md).
