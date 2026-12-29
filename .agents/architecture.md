@@ -159,3 +159,10 @@ GitHub monitor — опциональный внешний health/TLS check с �
 | Сеть / rate limits | Compose gateway, Nginx forwarding/location, trust proxy |
 | Env / Node / dependencies | .nvmrc, package-lock, Docker, workflow, runbook, validate |
 | Backup / replacement | Shared lock, maintenance, mounts, индексы, restore drill |
+
+## XML shape boundary B-10
+
+mergeCatalog отделяет pure XML mapping от CLI/БД; import модуля не запускает
+импорт. Singleton/array реквизиты и свойства нормализуются, отсутствие
+необязательных контейнеров допустимо. Обязательные Ид/Наименование и
+неподдерживаемая форма получают адресную ошибку до подключения Mongo.
