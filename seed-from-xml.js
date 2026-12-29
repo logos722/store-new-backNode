@@ -186,6 +186,8 @@ async function run() {
     return;
   }
   await mongoose.connect(process.env.MONGO_URI);
+  const {assertLegacyReplacementAllowed} = require('./services/catalog-storage');
+  await assertLegacyReplacementAllowed(mongoose.connection.db);
   // Stage the complete replacement and indexes before an atomic rename.
   const staging = mongoose.connection.db.collection(`products_import_${Date.now()}`);
   try {

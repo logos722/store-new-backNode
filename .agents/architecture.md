@@ -57,6 +57,13 @@ Nginx `/api/web-vitals` направляет в Next отдельно от об�
 AC-02…24, а не описание работающих endpoints/миграции. Текущий поток ниже остаётся
 действующим до согласованного BE/FE cutover; production в AC-01 не проверялся.
 
+AC-02 добавляет отключённое от HTTP [постоянное хранилище](catalog-storage.md):
+ProductCard — второй view products с draft/published/revision, product_erp,
+catalog_state, import_jobs и registry общего пространства ID/slug. Индексы создаются
+только явным maintenance шагом после collision preflight; legacy поля и URL
+не мигрируются автоматически. Старый replacement отказывает при schemaVersion>=2.
+Новый reader, миграция и переключение активного ERP ещё не подключены.
+
 После B-08 catalog/search используют utils/queryParameters.js: query validation
 до БД, bounded pagination и стабильные tie-breaker externalId/_id.
 Лимиты и сохранённая семантика пустой категории: [query contract](query-contract.md).

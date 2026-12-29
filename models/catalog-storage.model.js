@@ -1,0 +1,118 @@
+const mongoose = require('mongoose');
+
+const schemaOptions = {strict: 'throw', _id: false};
+const contentSchema = new mongoose.Schema({
+  name: {type: String, default: '', maxlength: 300},
+  description: {type: String, default: '', maxlength: 20000},
+  categoryId: {type: String, default: null, maxlength: 200},
+  attributes: {type: [new mongoose.Schema({
+    definitionId: {type: String, required: true},
+    type: {type: String, enum: ['text', 'number', 'enum', 'bool'], required: true},
+    value: {type: mongoose.Schema.Types.Mixed, required: true},
+  }, schemaOptions)], default: [], validate: {
+    validator: values => values.length <= 100 && values.every(value => value != null)
+      && new Set(values.map(value => value.definitionId)).size === values.length,
+    message: 'Attributes must have unique definition IDs and at most 100 entries',
+  }},
+  gallery: {type: [new mongoose.Schema({
+    assetId: {type: String, required: true},
+    alt: {type: String, default: '', maxlength: 300},
+  }, schemaOptions)], default: [], validate: {
+    validator: values => values.length <= 20 && values.every(value => value != null)
+      && new Set(values.map(value => value.assetId)).size === values.length,
+    message: 'Gallery must have unique asset IDs and at most 20 entries',
+  }},
+}, schemaOptions);
+
+const publishedSchema = new mongoose.Schema({
+  revision: {type: Number, required: true, min: 1, validate: Number.isSafeInteger},
+  content: {type: contentSchema, required: true},
+  publishedAt: {type: Date, required: true},
+  publishedBy: {type: String, required: true},
+}, schemaOptions);
+
+// A second view of products: old fields survive updates, but cannot be written here.
+// Index creation is explicit, never a side effect of importing a model/app.
+const storageOptions = {strict: 'throw', autoIndex: false, autoCreate: false, versionKey: false};
+const productCardSchema = new mongoose.Schema({
+  externalId: {type: String, required: true, immutable: true, maxlength: 200},
+  slug: {type: String, required: true, immutable: true},
+  schemaVersion: {type: Number, enum: [2], default: 2, required: true, immutable: true},
+  draft: {type: contentSchema, required: true},
+  published: {type: publishedSchema, default: null},
+  revision: {type: Number, default: 1, required: true, min: 1, validate: Number.isSafeInteger},
+  createdAt: {type: Date, required: true},
+  createdBy: {type: String, required: true},
+  updatedAt: {type: Date, required: true},
+  updatedBy: {type: String, required: true},
+}, storageOptions);
+productCardSchema.index({externalId: 1}, {unique: true});
+productCardSchema.index({slug: 1}, {
+  name: 'catalog_slug_unique', unique: true,
+  partialFilterExpression: {slug: {$type: 'string'}}, collation: {locale: 'simple'},
+});
+
+const finiteNonnegative = {type: Number, required: true, min: 0, validate: Number.isFinite};
+const productErpSchema = new mongoose.Schema({
+  schemaVersion: {type: Number, enum: [2], default: 2, required: true},
+  importId: {type: String, required: true},
+  externalId: {type: String, required: true},
+  sourceName: {type: String, required: true},
+  article: {type: String, default: null},
+  price: finiteNonnegative,
+  priceTypeId: {type: String, required: true},
+  currency: {type: String, enum: ['RUB'], required: true},
+  quantity: finiteNonnegative,
+  unit: {type: String, required: true},
+  unitCode: {type: String, required: true},
+  groupId: {type: String, default: null},
+}, storageOptions);
+productErpSchema.index({importId: 1, externalId: 1}, {unique: true});
+
+const catalogStateSchema = new mongoose.Schema({
+  _id: {type: String, enum: ['catalog'], default: 'catalog'},
+  schemaVersion: {type: Number, enum: [2], default: 2, required: true},
+  activeImportId: {type: String, default: null},
+  previousImportId: {type: String, default: null},
+  activeJobId: {type: String, default: null},
+  catalogVersion: {type: String, required: true},
+  switchedAt: {type: Date, default: null},
+}, storageOptions);
+
+const importJobSchema = new mongoose.Schema({
+  _id: {type: String, required: true},
+  schemaVersion: {type: Number, enum: [2], default: 2, required: true},
+  state: {type: String, required: true,
+    enum: ['uploaded', 'validating', 'ready', 'applying', 'applied', 'failed', 'cancelled']},
+  revision: {type: Number, default: 1, required: true, min: 1, validate: Number.isSafeInteger},
+  createdAt: {type: Date, required: true},
+  createdBy: {type: String, required: true},
+  updatedAt: {type: Date, required: true},
+  baseImportId: {type: String, default: null},
+  reportVersion: {type: String, default: null},
+  reviewId: {type: String, default: null},
+  archiveChecksum: {type: String, required: true},
+  storageKey: {type: String, required: true},
+  leaseOwner: {type: String, default: null},
+  leaseUntil: {type: Date, default: null},
+  heartbeatAt: {type: Date, default: null},
+  result: {type: new mongoose.Schema({
+    activeImportId: {type: String, required: true},
+    appliedAt: {type: Date, required: true},
+  }, schemaOptions), default: null},
+}, storageOptions);
+importJobSchema.index({state: 1, leaseUntil: 1});
+
+// One namespace for IDs and slugs, including reservations after interrupted creation.
+const identifierSchema = new mongoose.Schema({
+  _id: {type: String, required: true},
+  externalId: {type: String, required: true},
+}, storageOptions);
+
+module.exports = {
+  ProductCard: mongoose.model('ProductCard', productCardSchema, 'products'),
+  ProductErp: mongoose.model('ProductErp', productErpSchema, 'product_erp'),
+  CatalogState: mongoose.model('CatalogState', catalogStateSchema, 'catalog_state'),
+  ImportJob: mongoose.model('ImportJob', importJobSchema, 'import_jobs'),
+  CatalogIdentifier: mongoose.model('CatalogIdentifier', identifierSchema, 'catalog_identifiers'),
+};
