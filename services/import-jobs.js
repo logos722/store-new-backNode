@@ -1,15 +1,15 @@
 const {ImportJob} = require('../models/catalog-storage.model');
 const {importError} = require('./import-limits');
 
-function importJobDto(job) {
+function importJobDto(job, currentImportId, actor) {
   return {
     id: job._id, state: job.state, revision: job.revision,
     createdAt: job.createdAt, createdBy: job.createdBy, updatedAt: job.updatedAt,
     heartbeatAt: job.heartbeatAt ?? null,
     progress: {phase: job.state, processed: job.validation?.products ?? 0, total: job.validation?.products ?? null},
     baseImportId: job.baseImportId ?? null, reportVersion: job.reportVersion ?? null,
-    // AC-08/09 must supply a current report/review before enabling apply.
-    canApply: false,
+    canApply: currentImportId !== undefined && actor !== undefined ?
+      require('./import-report').reportCanApply(job, currentImportId, actor) : false,
     error: job.errorCode ? {code: job.errorCode, message: 'Import processing failed'} : null,
     result: job.result ?? null,
     history: (job.history || []).map(({state, at, actor, code}) => ({state, at, actor, code: code ?? null})),
@@ -38,20 +38,23 @@ function importId(value) {
   return value;
 }
 
-async function getImport(id) {
+async function getImport(id, actor) {
   const job = await ImportJob.findOne({_id: importId(id), schemaVersion: 2}).lean();
   if (!job) throw importError('IMPORT_NOT_FOUND', 404);
-  return importJobDto(job);
+  const current = job.reportVersion ? await require('./import-report').activeImportId() : undefined;
+  return importJobDto(job, current, actor);
 }
 
-async function listImports(query) {
+async function listImports(query, actor) {
   const {page, limit, offset} = importPagination(query);
   const filter = {schemaVersion: 2};
   const [jobs, total] = await Promise.all([
     ImportJob.find(filter).sort({createdAt: -1, _id: 1}).skip(offset).limit(limit).lean(),
     ImportJob.countDocuments(filter),
   ]);
-  return {contractVersion: 1, items: jobs.map(importJobDto), page, limit, total, totalPages: Math.ceil(total / limit)};
+  const current = jobs.some(job => job.reportVersion) ? await require('./import-report').activeImportId() : undefined;
+  return {contractVersion: 1, items: jobs.map(job => importJobDto(job, current, actor)),
+    page, limit, total, totalPages: Math.ceil(total / limit)};
 }
 
 async function cancelImport(id, body, actor) {

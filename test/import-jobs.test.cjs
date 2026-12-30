@@ -38,7 +38,11 @@ test('real parser runs off the main loop, validates XML and can be terminated', 
   const [importXml, offersXml] = await Promise.all(['import.xml', 'offers.xml'].map(name =>
     fs.readFile(path.join(__dirname, 'fixtures/commerceml', name), 'utf8')));
   const input = {importXml, offersXml, priceTypeId: 'retail'};
-  assert.deepEqual(await parseInThread(input, new AbortController().signal), {products: 1, errorCount: 0, warningCount: 1});
+  const parsed = await parseInThread(input, new AbortController().signal);
+  assert.equal(parsed.products, 1);
+  assert.equal(parsed.errorCount, 0);
+  assert.equal(parsed.rows.length, 1);
+  assert.equal(parsed.issues[0].code, 'ARTICLE_MISSING');
   assert.ok((await parseInThread({...input, offersXml: '<broken'}, new AbortController().signal)).errorCount > 0);
   const controller = new AbortController();
   const pending = parseInThread(input, controller.signal);

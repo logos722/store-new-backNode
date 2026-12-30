@@ -7,11 +7,12 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const mongoose = require('mongoose');
-const {ImportJob, ImportLease, CatalogState} = require('../models/catalog-storage.model');
+const {ImportJob, ImportLease, CatalogState, ProductErp, ProductCard, ImportReportItem} = require('../models/catalog-storage.model');
+const {getImportReport, reviewImport, recalculateImport, assertReviewedReport} = require('../services/import-report');
 const {runImportOnce} = require('../services/import-worker');
 const {cancelImport, getImport, listImports} = require('../services/import-jobs');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-const valid = {products: 2, errorCount: 0, warningCount: 1};
+const valid = {products: 0, errorCount: 0, warningCount: 0, rows: [], issues: []};
 
 test('durable import lifecycle on isolated standalone Mongo', {
   skip: !process.env.MONGOD_BINARY, timeout: 60000,
@@ -91,7 +92,7 @@ test('durable import lifecycle on isolated standalone Mongo', {
         const hold = process.argv[2] === 'hold';
         await runImportOnce({priceTypeId: 'retail', prepare: async () => {
           if (hold) { console.log('CLAIMED'); await new Promise(() => {}); }
-          return {products: 1, errorCount: 0, warningCount: 0};
+          return {products: 0, errorCount: 0, warningCount: 0, rows: [], issues: []};
         }});
         await mongoose.disconnect();
       })().catch(() => process.exit(1));
@@ -159,7 +160,8 @@ test('durable import lifecycle on isolated standalone Mongo', {
 
   await t.test('validation errors, deadline, bad files and exhausted attempts have known terminal codes', async () => {
     for (const [id, options, code] of [
-      ['invalid', {prepare: async () => ({products: 0, errorCount: 1, warningCount: 0})}, 'IMPORT_INVALID'],
+      ['invalid', {prepare: async () => ({products: 0, errorCount: 1, warningCount: 0,
+        rows: [], issues: [{severity: 'error', code: 'MISSING_PRICE'}]})}, 'IMPORT_INVALID'],
       ['input', {prepare: async () => {throw Object.assign(new Error('/private/data'), {code: 'ENOENT'});}}, 'IMPORT_PREPARATION_FAILED'],
       ['timeout', {limits: {timeoutMs: 10}, prepare: async (_job, {signal}) => {
         await new Promise(resolve => signal.addEventListener('abort', resolve, {once: true})); signal.throwIfAborted();
@@ -219,5 +221,53 @@ test('durable import lifecycle on isolated standalone Mongo', {
     await mongoose.disconnect();
     await mongoose.connect(`mongodb://127.0.0.1:${port}/imports_test`);
     assert.equal((await getImport('a')).state, 'uploaded');
+  });
+
+  await t.test('durable report/review/stale/recalculate preserve public ERP and editorial content', async () => {
+    await reset();
+    const row = {externalId: 'existing', sourceName: 'ERP', article: null, price: 10,
+      priceTypeId: 'retail', currency: 'RUB', quantity: 1, unit: 'шт', unitCode: '796', groupId: null};
+    await ProductErp.create({...row, importId: 'base'});
+    const now = new Date();
+    await ProductCard.create({externalId: 'existing', slug: 'existing', draft: {name: 'Draft'},
+      published: {revision: 1, content: {name: 'Published'}, publishedAt: now, publishedBy: 'editor'},
+      createdAt: now, updatedAt: now, createdBy: 'editor', updatedBy: 'editor'});
+    await CatalogState.create({activeImportId: 'base', catalogVersion: 'public-v1'});
+    const publicBefore = {erp: await ProductErp.find().lean(), cards: await ProductCard.find().lean()};
+    await job('report');
+    const prepared = {products: 1, errorCount: 0, warningCount: 0,
+      rows: [{...row, price: 0, quantity: 0}], issues: []};
+    await run({prepare: async () => prepared});
+    const first = await getImportReport('report', {}, 'staff');
+    assert.equal(first.baseImportId, 'base');
+    assert.equal(first.summary.changed, 1);
+    assert.equal(first.canApply, false);
+    assert.equal(first.items[0].fields.find(field => field.name === 'price').after, 0);
+    assert.equal(await ImportReportItem.countDocuments({reportVersion: first.reportVersion}), 1);
+    const review = await reviewImport('report', {reportVersion: first.reportVersion}, 'staff');
+    assert.equal((await getImport('report', 'staff')).canApply, true);
+    assert.equal((await getImportReport('report', {}, 'other')).canApply, false);
+    await mongoose.disconnect();
+    await mongoose.connect(`mongodb://127.0.0.1:${port}/imports_test`);
+    assert.equal((await getImportReport('report', {}, 'staff')).canApply, true);
+    assert.equal((await getImportReport('report', {page: '2', limit: '1'}, 'staff')).items.length, 0);
+    await CatalogState.updateOne({_id: 'catalog'}, {$set: {activeImportId: 'other', catalogVersion: 'public-v2'}});
+    const stale = await getImportReport('report', {}, 'staff');
+    assert.equal(stale.stale, true); assert.equal(stale.canApply, false);
+    await assert.rejects(reviewImport('report', {reportVersion: first.reportVersion}, 'staff'), {code: 'REPORT_STALE'});
+    const currentJob = await ImportJob.findById('report').lean();
+    assert.throws(() => assertReviewedReport(currentJob, review, 'staff', 'other'), {code: 'REPORT_STALE'});
+    const queued = await recalculateImport('report', {revision: currentJob.revision}, 'staff');
+    assert.equal(queued.state, 'validating'); assert.equal(queued.reportVersion, null);
+    await assert.rejects(reviewImport('report', {reportVersion: first.reportVersion}, 'staff'), {code: 'INVALID_STATE'});
+    await run({prepare: async () => prepared});
+    const fresh = await getImportReport('report', {}, 'staff');
+    assert.equal(fresh.baseImportId, 'other'); assert.notEqual(fresh.reportVersion, first.reportVersion);
+    assert.equal(fresh.canApply, false);
+    assert.equal((await CatalogState.findById('catalog')).activeImportId, 'other');
+    assert.deepEqual({erp: await ProductErp.find().lean(), cards: await ProductCard.find().lean()}, publicBefore);
+    await assert.rejects(reviewImport('report', {reportVersion: first.reportVersion}, 'staff'), {code: 'REPORT_STALE'});
+    await reviewImport('report', {reportVersion: fresh.reportVersion}, 'staff');
+    assert.equal((await getImportReport('report', {}, 'staff')).canApply, true);
   });
 });

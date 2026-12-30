@@ -2,6 +2,7 @@ const express = require('express');
 const {uploadImport} = require('../services/import-upload');
 const {adminError} = require('../utils/admin-http');
 const {getImport, listImports, cancelImport} = require('../services/import-jobs');
+const {getImportReport, reviewImport, recalculateImport} = require('../services/import-report');
 
 const router = express.Router();
 router.post('/imports', async (req, res) => {
@@ -29,14 +30,24 @@ function jobHandler(handler) {
   };
 }
 
-router.get('/imports', jobHandler(async (req, res) => res.json(await listImports(req.query))));
+router.get('/imports', jobHandler(async (req, res) => res.json(await listImports(req.query, req.staff._id))));
 router.get('/imports/:id', jobHandler(async (req, res) => {
   if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid query');
-  return res.json({contractVersion: 1, job: await getImport(req.params.id)});
+  return res.json({contractVersion: 1, job: await getImport(req.params.id, req.staff._id)});
 }));
 router.post('/imports/:id/cancel', express.json({limit: '4kb'}), jobHandler(async (req, res) => {
   if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid query');
   return res.status(202).json({contractVersion: 1, job: await cancelImport(req.params.id, req.body, req.staff._id)});
 }));
+
+router.get('/imports/:id/report', jobHandler(async (req, res) =>
+  res.json(await getImportReport(req.params.id, req.query, req.staff._id))));
+for (const [action, handler, status] of [['review', reviewImport, 200], ['recalculate', recalculateImport, 202]]) {
+  router.post(`/imports/:id/${action}`, express.json({limit: '4kb'}), jobHandler(async (req, res) => {
+    if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid query');
+    const result = await handler(req.params.id, req.body, req.staff._id);
+    return res.status(status).json(action === 'recalculate' ? {contractVersion: 1, job: result} : result);
+  }));
+}
 
 module.exports = router;
