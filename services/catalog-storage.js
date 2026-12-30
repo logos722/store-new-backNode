@@ -1,6 +1,6 @@
 const {createHash} = require('node:crypto');
 const {
-  ProductCard, ProductErp, CatalogState, ImportJob, ImportLease, CatalogIdentifier,
+  ProductCard, ProductErp, CatalogState, ImportJob, ImportLease, CatalogIdentifier, ImportReportItem,
 } = require('../models/catalog-storage.model');
 
 function storageError(code) {
@@ -162,7 +162,7 @@ async function inspectCatalogIdentifiers() {
 async function prepareCatalogStorage() {
   const {conflicts, identifiers} = await inspectCatalogIdentifiers();
   if (conflicts.length) throw storageError('LEGACY_IDENTIFIER_CONFLICT');
-  for (const model of [ProductCard, ProductErp, CatalogState, ImportJob, ImportLease, CatalogIdentifier]) {
+  for (const model of [ProductCard, ProductErp, CatalogState, ImportJob, ImportLease, CatalogIdentifier, ImportReportItem]) {
     await model.createCollection();
     await model.createIndexes();
   }
