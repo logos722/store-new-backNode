@@ -143,7 +143,7 @@ test('persistent catalog on isolated standalone Mongo', {
     assert.deepEqual(noop.published, published);
     await assert.rejects(saveProductDraft({externalId: card.externalId, revision: 3,
       draft: {gallery: [{assetId: 'a'}, {assetId: 'a'}]}, actor: 'staff'}),
-    {name: 'ValidationError'});
+    {code: 'VALIDATION_FAILED'});
     assert.equal((await ProductCard.findById(card._id)).revision, 3);
     await assert.rejects(saveProductDraft({externalId: 'missing', revision: 1,
       draft: {name: 'X'}, actor: 'staff'}), {code: 'PRODUCT_NOT_FOUND'});

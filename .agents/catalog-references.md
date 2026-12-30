@@ -109,13 +109,12 @@ null, конечные categories/count и distinct filterable attributes/count.
 или неактивный identifier —404; известный пустой —200. Filters принимает только
 path identifier, без query; ID/slug/alias/явный ERP mapping разрешаются в canonical ID.
 
-AC-11 ещё не предоставляет asset model/publication API. Поэтому default adapter
-разрешает пустую published gallery, а непустую оставляет unresolved: product DTO
-даёт 503, не выдумывает публичные URL. Tree/filters не раскрывают assets. AC-11
-подключает `createReferenceReader({media})`: `media.pin().stages` — доверенные
-read-only стадии, добавляющие gallery только из published.content и опубликованных
-assets. Проверка с настоящей media schema остаётся зависимостью AC-11; production
-cutover до неё запрещён. Fixture AC-03 для production не используется.
+AC-11 подключает [media adapter](catalog-media.md) по умолчанию через
+`createReferenceReader({media})`: `media.pin().stages` — доверенные read-only стадии,
+разрешающие gallery только из published.content и media_assets того же externalId.
+Неразрешённая/чужая ссылка оставляет gallery=null, product DTO даёт 503.
+Tree/filters не раскрывают assets. Fixture AC-03 для production не используется;
+coordinated cutover остаётся отдельной задачей.
 
 Mutation атомарно оставляет durable pending intent вместе с новым registry token.
 AC-20 должен поглощать его с CAS по version и повторять invalidation после restart,

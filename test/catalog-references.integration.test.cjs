@@ -184,7 +184,7 @@ test('AC-04 references, production adapter, HTTP access and query plans on isola
     assert.equal(await References.WriteLock.countDocuments(), 0);
   });
 
-  await t.test('unresolved media cannot produce invented public URLs before AC-11', async () => {
+  await t.test('unresolved media cannot produce invented public URLs', async () => {
     await ProductCard.collection.updateOne({externalId: 'a'}, {$set: {
       'published.content.gallery': [{assetId: 'PRIVATE-UPLOAD', alt: 'Private upload'}],
     }});

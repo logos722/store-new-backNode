@@ -55,7 +55,7 @@ function attributeStages(definitions) {
   return [{$set: {attributes}}, {$set: {characteristics}}];
 }
 
-function createReferenceReader({load = loadReferences, media} = {}) {
+function createReferenceReader({load = loadReferences, media = require('./catalog-media-reader').createMediaReader()} = {}) {
   return {async pin() {
     const registry = await load();
     if (!registry.revision) throw Object.assign(new Error('Catalog references unavailable'), {code: 'CATALOG_UNAVAILABLE'});
@@ -82,8 +82,7 @@ function createReferenceReader({load = loadReferences, media} = {}) {
     }};
     // Empty registries need a valid expression too ($switch requires a branch).
     const categoryStage = active.length ? categoryExpression : literal(null);
-    // AC-11 owns asset schemas/URLs. Until it supplies read-only stages, fail closed
-    // for a nonempty gallery instead of manufacturing public URLs for draft uploads.
+    // Explicitly disabled media adapters still fail closed for nonempty galleries.
     const mediaStages = media ? (await media.pin()).stages : [{$set: {
       gallery: {$cond: [{$eq: [{$size: '$published.content.gallery'}, 0]}, [], null]},
     }}];

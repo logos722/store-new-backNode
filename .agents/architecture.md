@@ -68,12 +68,12 @@ catalog_state, import_jobs и registry общего пространства ID/
 не мигрируются автоматически. Старый replacement отказывает при schemaVersion>=2.
 AC-04 добавляет [справочники, adapter и tree/filters](catalog-references.md):
 атомарный registry, строгие значения и общий durable write gate с draft writer.
-AC-12 publish должен использовать тот же gate. Media adapter остаётся AC-11;
+AC-12 publish должен использовать тот же gate. AC-11 добавляет [media](catalog-media.md);
 новый публичный режим не включён.
 AC-03 подключает [общий reader](catalog-reader.md) ко всем public handlers и новому
 заказу. Default остаётся legacy, но bounded DTO и visibility исключают документы
 новой схемы из legacy выдач. Persistent reader с pinned activeImportId реализован
-и проверен изолированно; reference adapter AC-04 готов, media AC-11 и включение нового
+и проверен изолированно; reference/media adapters AC-04/11 готовы, включение нового
 контракта до готовности FE/AC-09/23 закрыты. Миграция и ERP switch не выполнялись.
 
 После B-08 catalog/search используют utils/queryParameters.js: query validation
