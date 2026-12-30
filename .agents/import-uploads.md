@@ -5,9 +5,10 @@ Router подключён после общей staff/CSRF boundary, до JSON p
 дополнительные поля/файлы и другие форматы отклоняются. Anonymous/customer не
 создают файлы/jobs и не читают будущие reports: вся ветка `/api/admin` защищена.
 Успех 202 `{contractVersion:1,job}` с state=uploaded и canApply=false, private,no-store.
-DTO не содержит storageKey, checksum, XML или абсолютных путей. GET job/report,
-cancel/recovery и worker ещё не реализованы: AC-07/08. ERP validation — общий
-`services/commerceml.js` из AC-05: вызывать из будущего worker, не дублировать.
+DTO не содержит storageKey, checksum, XML или абсолютных путей.
+[AC-07](import-jobs.md) добавляет GET job/list, cancel/recovery и opt-in worker.
+Report — AC-08, apply — AC-09. ERP validation worker использует общий
+`services/commerceml.js` из AC-05.
 
 ## Хранилище и конфигурация
 
@@ -62,10 +63,10 @@ wildcards и неожиданных файлах. Разрешены тольк�
 дополнена archiveBytes/extractedBytes/extractedFiles; старые jobs совместимы.
 Ошибки/обрыв до попытки DB insert удаляют весь job directory. После начала insert
 ошибка Mongo может означать потерю ответа уже выполненной записи: файлы и квитанция
-остаются закрытыми для сверки AC-07/22. Удалять их вслепую нельзя. Crash до insert
+остаются закрытыми для сверки AC-22. Удалять их вслепую нельзя. Crash до insert
 также может оставить orphan; автоматического startup cleanup нет. После успешного
 insert disconnect не удаляет файлы существующего job. Очистка после cancel и
-retention — AC-07/22, HTTP cancel не объявляется реализованным AC-06.
+retention — AC-22, HTTP cancel AC-07 не удаляет файлы.
 
 Основные errors: 400 INVALID_BODY/INVALID_QUERY/IMPORT_CANCELLED,
 409 IMPORT_BUSY, 413 UPLOAD_TOO_LARGE/IMPORT_LIMIT_EXCEEDED,

@@ -99,12 +99,35 @@ const importJobSchema = new mongoose.Schema({
   leaseOwner: {type: String, default: null},
   leaseUntil: {type: Date, default: null},
   heartbeatAt: {type: Date, default: null},
+  attempts: {type: Number, default: 0, min: 0, validate: Number.isSafeInteger},
+  priceTypeId: {type: String, default: null},
+  validation: {type: new mongoose.Schema({
+    products: {type: Number, required: true},
+    errorCount: {type: Number, required: true},
+    warningCount: {type: Number, required: true},
+  }, schemaOptions), default: null},
+  errorCode: {type: String, default: null},
+  history: {type: [new mongoose.Schema({
+    state: {type: String, required: true},
+    at: {type: Date, required: true},
+    actor: {type: String, required: true},
+    code: {type: String, default: null},
+  }, schemaOptions)], default: []},
   result: {type: new mongoose.Schema({
     activeImportId: {type: String, required: true},
     appliedAt: {type: Date, required: true},
   }, schemaOptions), default: null},
 }, storageOptions);
 importJobSchema.index({state: 1, leaseUntil: 1});
+importJobSchema.index({createdAt: -1, _id: 1});
+
+// The built-in unique _id index serializes all import executors, even before
+// explicit maintenance index preparation. No TTL: expiry is checked by CAS.
+const importLeaseSchema = new mongoose.Schema({
+  _id: {type: String, enum: ['import-worker'], required: true},
+  owner: {type: String, default: null},
+  until: {type: Date, default: null},
+}, storageOptions);
 
 // One namespace for IDs and slugs, including reservations after interrupted creation.
 const identifierSchema = new mongoose.Schema({
@@ -117,5 +140,6 @@ module.exports = {
   ProductErp: mongoose.model('ProductErp', productErpSchema, 'product_erp'),
   CatalogState: mongoose.model('CatalogState', catalogStateSchema, 'catalog_state'),
   ImportJob: mongoose.model('ImportJob', importJobSchema, 'import_jobs'),
+  ImportLease: mongoose.model('ImportLease', importLeaseSchema, 'import_leases'),
   CatalogIdentifier: mongoose.model('CatalogIdentifier', identifierSchema, 'catalog_identifiers'),
 };

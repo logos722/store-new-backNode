@@ -1,6 +1,7 @@
 const express = require('express');
 const {uploadImport} = require('../services/import-upload');
 const {adminError} = require('../utils/admin-http');
+const {getImport, listImports, cancelImport} = require('../services/import-jobs');
 
 const router = express.Router();
 router.post('/imports', async (req, res) => {
@@ -18,5 +19,24 @@ router.post('/imports', async (req, res) => {
     return adminError(res, status, code, 'Import upload failed');
   }
 });
+
+function jobHandler(handler) {
+  return async (req, res) => {
+    try { return await handler(req, res); }
+    catch (error) {
+      return adminError(res, error.status || 503, error.status ? error.code : 'STORAGE_UNAVAILABLE', 'Import request failed');
+    }
+  };
+}
+
+router.get('/imports', jobHandler(async (req, res) => res.json(await listImports(req.query))));
+router.get('/imports/:id', jobHandler(async (req, res) => {
+  if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid query');
+  return res.json({contractVersion: 1, job: await getImport(req.params.id)});
+}));
+router.post('/imports/:id/cancel', express.json({limit: '4kb'}), jobHandler(async (req, res) => {
+  if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid query');
+  return res.status(202).json({contractVersion: 1, job: await cancelImport(req.params.id, req.body, req.staff._id)});
+}));
 
 module.exports = router;
