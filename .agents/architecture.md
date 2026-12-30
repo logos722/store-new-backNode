@@ -162,7 +162,10 @@ backend → encrypted restic, retention/check. Общий lock согласуе�
 Restore drill поднимает изолированную Mongo без сети, восстанавливает и печатает
 counts; полнота и старт приложений пока не доказываются. Конфигурация/секреты требуют
 отдельного источника восстановления. systemd проверяет disk/TLS/backup age и health;
-GitHub monitor — опциональный внешний health/TLS check с переходом к failure.
+GitHub monitor — опциональный внешний health/TLS check с уведомлениями о сбое
+и восстановлении. Подтверждённое состояние хранится в истории успешных шагов
+уведомления; ошибки API/SMTP не подтверждают переход. Настройка, maintenance
+и ограничения описаны в [monitoring.md](monitoring.md).
 
 ## Карта влияния изменений
 
