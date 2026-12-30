@@ -33,6 +33,18 @@ function startBackend() {
     ...mounts, '-v', `${root}/deploy/checks:/checks:ro`, '-v', `${root}/test/fixtures/commerceml:/fixtures:ro`,
     ...environment.flatMap(value => ['-e', value]), image);
 }
+async function waitForMongo() {
+  // Match Compose's service_healthy dependency instead of racing first DB startup.
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try {
+      docker('exec', mongo, 'mongosh', '--quiet',
+        'mongodb://127.0.0.1:27017/?serverSelectionTimeoutMS=1000&connectTimeoutMS=1000',
+        '--eval', 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)');
+      return;
+    } catch {await new Promise(resolve => setTimeout(resolve, 500));}
+  }
+  throw new Error('Fixture Mongo did not become ready');
+}
 async function waitReady() {
   for (let attempt = 0; attempt < 60; attempt++) {
     try {
@@ -52,6 +64,7 @@ try {
     '-c', 'chown 1000:1000 /storage/uploads /storage/media; chmod 700 /storage/uploads /storage/media; printf legacy-fixture > /legacy/ac21.txt');
   docker('run', '-d', '--name', mongo, '--network', prefix,
     'mongo:8.0.34@sha256:b9924c330a8bbc5800fe9c69f04a84e221eca7b28fd049a0354147d9908fa142', '--bind_ip_all');
+  await waitForMongo();
   startBackend();
   await waitReady();
   assert.equal(docker('exec', backend, 'id', '-u'), '1000');
@@ -93,8 +106,12 @@ try {
   assert.equal(JSON.parse(docker('inspect', '--format', '{{json .State}}', backend)).ExitCode, 0);
   console.log('AC-21: Linux image, 7z, staff uploads through Nginx, limits, private files, recreation, worker preparation and graceful stop passed');
 } catch (error) {
-  for (const name of [backend, nginx]) {
-    try {console.error(docker('logs', '--tail', '30', name));} catch {/* Missing containers have no logs. */}
+  for (const name of [mongo, backend, nginx]) {
+    try {
+      console.error(name, docker('inspect', '--format', '{{json .State}}', name));
+      // docker logs sends container stderr to stderr; capture both fixture streams.
+      execFileSync('docker', ['logs', '--tail', '30', name], {timeout: 10000, stdio: 'inherit'});
+    } catch {/* Missing containers have no logs. */}
   }
   throw error;
 } finally {
