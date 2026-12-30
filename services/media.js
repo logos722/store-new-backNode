@@ -12,8 +12,8 @@ const MAX_BYTES = 10 * 1024 ** 2;
 const assetId = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 const fail = (code, status) => Object.assign(new Error(code), {code, status});
 
-function mediaRoot() {
-  const configured = process.env.MEDIA_ROOT;
+function mediaRoot(env = process.env) {
+  const configured = env.MEDIA_ROOT;
   if (!configured || !path.isAbsolute(configured)) throw fail('STORAGE_UNAVAILABLE', 503);
   const root = path.resolve(configured);
   const relative = path.relative(path.resolve(__dirname, '..'), root);

@@ -87,7 +87,9 @@ fencing job writes; archive checksum/re-extraction per attempt, parser thread с
 Не включай canApply до durable report/review AC-08 и apply AC-09. Они обязаны
 использовать тот же executor lease; catalog_state recovery выполняется до нового switch.
 Не удаляй файлы cancelled/orphan jobs автоматически: retention/host lock — AC-22,
-production delivery — AC-21. Перед внешними maintenance writers останови все workers.
+production delivery — [AC-21](../../upload-infrastructure.md). Перед внешними
+maintenance writers останови все workers. Production writers не включать до
+согласованного backup uploads/media и maintenance AC-22.
 
 `--replace-catalog` — полная замена коллекции через staging + indexes + atomic rename.
 Обычная проверка кода не разрешает запуск replacement или rebuild на реальной БД.

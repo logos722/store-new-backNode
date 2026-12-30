@@ -18,6 +18,7 @@ install -d -m 0755 /opt/gelion /opt/gelion/bin /opt/gelion/data /opt/gelion/data
 install -d -m 0700 /opt/gelion/secrets /opt/gelion/state /opt/gelion/data/mongo
 install -m 0644 "$root/compose.yml" "$root/mongo-init.js" /opt/gelion/
 install -m 0755 "$root/bin/"*.sh /opt/gelion/bin/
+/opt/gelion/bin/prepare-storage.sh
 install -m 0644 "$root/systemd/"* /etc/systemd/system/
 install -m 0644 "$root/nginx/http.conf" /etc/nginx/sites-available/gelion-http
 ln -sfn /etc/nginx/sites-available/gelion-http /etc/nginx/sites-enabled/gelion-http

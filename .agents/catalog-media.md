@@ -7,7 +7,8 @@ mimeType, bytes, width/height и server createdAt/By. Автоматическо
 
 `MEDIA_ROOT` — явно заданный абсолютный приватный каталог вне checkout, без symlinks.
 Без него upload/delivery дают 503. В production нужен persistent bind mount/volume
-и согласованный backup вместе с Mongo; Docker/Nginx delivery и restore drill — AC-21/22.
+и согласованный backup вместе с Mongo; Docker/Nginx delivery —
+[AC-21](upload-infrastructure.md), backup/restore drill — AC-22.
 Файлы не входят в Git, Mongo или image. Корень доступен только доверенным процессам.
 
 POST `/api/admin/media` после общей staff/CSRF boundary, до JSON parser:
