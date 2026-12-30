@@ -6,7 +6,10 @@
 Endpoints ниже предлагаются к реализации зависимыми задачами. AC-10 реализует
 session/me/logout и общую границу доступа: [состояние и эксплуатация](../staff-access.md).
 AC-04 реализует categories/attribute-definitions: [фактический API и ограничения](../catalog-references.md).
-Остальные endpoints ещё не реализованы этим контрактом.
+AC-06/07 реализуют upload/GET imports/cancel и подготовку worker:
+[lifecycle и ограничения](../import-jobs.md). Report/review/apply остаются AC-08/09;
+ready до этих задач не включает canApply. Остальные endpoints ещё не реализованы
+этим контрактом.
 
 ## Общие правила и доступ
 

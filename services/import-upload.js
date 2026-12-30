@@ -8,6 +8,7 @@ const Busboy = require('busboy');
 const {ImportJob} = require('../models/catalog-storage.model');
 const {importLimits, importError} = require('./import-limits');
 const {requireDisk, extractArchive} = require('./import-archive');
+const {importJobDto} = require('./import-jobs');
 
 function receiveArchive(req, destination, limits, signal) {
   return new Promise((resolve, reject) => {
@@ -74,16 +75,6 @@ function receiveArchive(req, destination, limits, signal) {
   });
 }
 
-function importJobDto(job) {
-  return {
-    id: job._id, state: job.state, revision: job.revision,
-    createdAt: job.createdAt, createdBy: job.createdBy, updatedAt: job.updatedAt,
-    progress: {phase: 'uploaded', processed: 0, total: null},
-    baseImportId: job.baseImportId ?? null, reportVersion: job.reportVersion ?? null,
-    canApply: false, error: null, result: null,
-  };
-}
-
 // Bound admission before consuming multipart or reserving disk. AC-07 owns durable
 // worker leases; this guard only bounds upload work in the single Express process.
 let uploading = false;
@@ -123,6 +114,7 @@ async function uploadImport(req, res, dependencies = {}) {
       createdAt: now, updatedAt: now, createdBy: String(req.staff._id),
       storageKey: id, archiveChecksum: metadata.checksum,
       archiveBytes: metadata.bytes, extractedBytes: extracted.bytes, extractedFiles: extracted.files,
+      history: [{state: 'uploaded', at: now, actor: String(req.staff._id)}],
     };
     await fsp.writeFile(path.join(directory, 'upload.json'), JSON.stringify(job), {flag: 'wx', mode: 0o600});
     controller.signal.throwIfAborted();

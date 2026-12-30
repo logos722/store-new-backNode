@@ -58,10 +58,17 @@ app.use("/api/orders", orderRoutes);
 const PORT = process.env.PORT || 5000;
 if (require.main === module) {
   const stopNotifications = require('./services/order-notifications').startNotificationWorker();
+  const stopImports = require('./services/import-worker').startImportWorker();
   const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  let shuttingDown = false;
   for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     stopNotifications();
-    server.close(() => mongoose.disconnect().finally(() => process.exit(0)));
+    const httpClosed = new Promise(resolve => server.close(resolve));
+    Promise.all([httpClosed, stopImports()])
+      .then(() => mongoose.disconnect()).then(() => process.exit(0))
+      .catch(() => process.exit(1));
     setTimeout(() => process.exit(1), 15000).unref();
   });
 }

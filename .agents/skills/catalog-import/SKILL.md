@@ -81,8 +81,13 @@ multipart file, без query. Используй общий import-archive дл�
 не разрешай 7z самому создавать paths/links. Файлы/checksum/server actor сохраняются
 до uploaded job; HTTP DTO без storage keys. При неоднозначном DB insert квитанция
 и файлы остаются для reconciliation, не удаляй их как обычную ошибку upload.
-TEST_7Z_PATH включает реальные Linux fixtures. Worker/cancel/reports — AC-07/08,
-apply — AC-09, production delivery — AC-21; один upload/process не заменяет lease.
+TEST_7Z_PATH включает реальные fixtures. AC-07: [lifecycle worker](../../import-jobs.md),
+GET/history/cancel, main-only opt-in IMPORT_WORKER_ENABLED, global Mongo lease и
+fencing job writes; archive checksum/re-extraction per attempt, parser thread с abort.
+Не включай canApply до durable report/review AC-08 и apply AC-09. Они обязаны
+использовать тот же executor lease; catalog_state recovery выполняется до нового switch.
+Не удаляй файлы cancelled/orphan jobs автоматически: retention/host lock — AC-22,
+production delivery — AC-21. Перед внешними maintenance writers останови все workers.
 
 `--replace-catalog` — полная замена коллекции через staging + indexes + atomic rename.
 Обычная проверка кода не разрешает запуск replacement или rebuild на реальной БД.
