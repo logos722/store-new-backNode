@@ -8,8 +8,9 @@ session/me/logout и общую границу доступа: [состояни
 AC-04 реализует categories/attribute-definitions: [фактический API и ограничения](../catalog-references.md).
 AC-06/07 реализуют upload/GET imports/cancel и подготовку worker:
 [lifecycle и ограничения](../import-jobs.md). AC-08 реализует report/review/recalculate
-и динамический canApply для actor; apply остаётся AC-09. Остальные endpoints ещё не реализованы
-этим контрактом.
+и динамический canApply для actor; apply остаётся AC-09. AC-11 реализует
+[media](../catalog-media.md), AC-12 — [products/save/preview/publish](../catalog-editor.md).
+Остальные endpoints ещё не реализованы этим контрактом.
 
 ## Общие правила и доступ
 

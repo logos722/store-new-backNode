@@ -35,6 +35,7 @@ flowchart LR
 | GET /api/categories | category controller → общий catalog reader | `{categories}`; текстовые категории, не UUID групп |
 | GET /api/catalog-tree, /api/catalog-filters/:categoryId | Общий pinned reader | [AC-04](catalog-references.md); до persistent cutover 503 |
 | /api/admin/categories, /api/admin/attribute-definitions | Staff/CSRF → reference service → CAS registry | [AC-04](catalog-references.md); reference/draft write gate |
+| /api/admin/products, /:externalId, /:externalId/preview, /:externalId/publish | Staff/CSRF → editor/storage → draft/published CAS | [AC-12](catalog-editor.md); общий reference gate, protected preview и durable publication intent |
 | POST/GET /api/admin/imports, GET /:id, /:id/report, POST /:id/cancel, /:id/review, /:id/recalculate | Staff/CSRF → private upload/ImportJob/report items → leased worker | [Upload](import-uploads.md), [AC-07/08 lifecycle и отчёт](import-jobs.md); apply — AC-09 |
 | GET /api/catalog/:category | catalog controller → общий catalog reader | Legacy `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,limit,totalPages,total}` |
 | GET /api/product | product.getAll → общий catalog reader | Bounded public array, page/limit и metadata headers; использование frontend не найдено |
@@ -68,7 +69,8 @@ catalog_state, import_jobs и registry общего пространства ID/
 не мигрируются автоматически. Старый replacement отказывает при schemaVersion>=2.
 AC-04 добавляет [справочники, adapter и tree/filters](catalog-references.md):
 атомарный registry, строгие значения и общий durable write gate с draft writer.
-AC-12 publish должен использовать тот же gate. AC-11 добавляет [media](catalog-media.md);
+AC-12 добавляет [редактор](catalog-editor.md): save/publish используют тот же gate,
+publish сохраняет content/revision/invalidation одной CAS. AC-11 добавляет [media](catalog-media.md);
 новый публичный режим не включён.
 AC-03 подключает [общий reader](catalog-reader.md) ко всем public handlers и новому
 заказу. Default остаётся legacy, но bounded DTO и visibility исключают документы
