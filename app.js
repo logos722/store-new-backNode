@@ -51,6 +51,7 @@ app.use("/api/catalog", catalogRoutes);
 app.use("/api/product", productRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/images", imagesRoutes);
+app.use('/api/media', require('./routes/media.routes'));
 app.use("/api/orders", orderRoutes);
 
 // Запуск

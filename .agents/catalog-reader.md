@@ -36,7 +36,8 @@ const requestReader = await reader.pin();
 ```
 
 AC-04 реализует [production references adapter](catalog-references.md), используемый
-по умолчанию при явном создании persistent reader. Media stages остаются AC-11.
+по умолчанию при явном создании persistent reader. [Media stages AC-11](catalog-media.md)
+разрешают только assets владельца из published gallery, сохраняя порядок и alt.
 После AC-09,
 AC-17…20/23 и проверки mapping заменить default composition **одновременно для
 всех handlers и order**, отдельным согласованным релизом. Текущий код не содержит

@@ -209,9 +209,11 @@ categoryIds=[] означает определение для всех кате�
 POST `/media`: multipart `file` + `productExternalId`, cookie/CSRF проверяются
 до приёма большого тела. 201 `{contractVersion,asset:{id,productExternalId,
 mimeType,bytes,width,height,previewUrl,createdAt,createdBy}}`.
-Только декодируемые JPEG/PNG/WebP; initial upload limit 10 МиБ, квоту пикселей/
-decode budget AC-11 фиксирует после fixtures. Нельзя включать маршрут без этих
-лимитов. storageKey серверный, имя файла клиента не путь. Создание asset не
+Только декодируемые однокадровые JPEG/PNG/WebP; upload limit 10 МиБ,
+не более 16 млн пикселей и 8000 по каждой стороне. Decode/re-encode в отдельном
+процессе: hard timeout 10 секунд, приём multipart 30 секунд; одна загрузка на процесс.
+Лимиты проверены синтетическими fixtures; production budget подтверждает AC-21.
+storageKey серверный, имя файла клиента не путь. Создание asset не
 меняет gallery: отдельный PATCH draft, первый элемент gallery главный.
 GET `/media/:id/preview` staff-only; публичный immutable URL появляется только
 для published asset. Метаданные/unused uploads не доступны публично.

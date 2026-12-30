@@ -101,6 +101,7 @@ async function saveProductDraft({externalId, revision, draft, actor}) {
     const registry = await loadReferences();
     const current = await ProductCard.findOne({externalId, schemaVersion: 2}).lean();
     if (!current) throw storageError('PRODUCT_NOT_FOUND');
+    if (draft.gallery !== undefined) await require('./media').validateGallery(externalId, draft.gallery);
     if (registry.revision > 0) validateContent({...current.draft, ...draft}, registry);
     const updates = Object.fromEntries(fields.map(field => [`draft.${field}`, draft[field]]));
     const product = await ProductCard.findOneAndUpdate(

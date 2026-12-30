@@ -21,7 +21,8 @@ Storage mutations пока не вызываются из HTTP. AC-03 подкл
 [общий reader](../../catalog-reader.md): default legacy исключает документы новой
 схемы, raw getAll стал bounded DTO. Persistent режим проверен с fixture adapter;
 Production references AC-04 реализованы: [registry/adapter/tree/filters](../../catalog-references.md),
-media stages остаются AC-11, coordinated cutover ещё не выполнен. Не включай
+media stages AC-11 подключены: [storage/upload/delivery](../../catalog-media.md).
+Coordinated cutover ещё не выполнен. Не включай
 draft writers/миграцию на рабочей БД до готовности всего перехода. Меняй composition
 reader одновременно для public handlers и нового заказа; replay должен остаться до pin.
 ProductCard обновляет ту же products на месте, ERP отдельно; повторный импорт
@@ -32,7 +33,10 @@ preflight и остановленных writers. Не запускай её ав
 публикует внутри этого же durable gate. Lock не истекает: crash recovery только
 при остановленных writers по catalog-references.md. Reference mutations сохраняют
 pending invalidation вместе с registry; AC-20 поглощает intent с CAS по version.
-Не удаляй aliases/legacy mappings и не создавай публичные media URLs до AC-11.
+Не удаляй aliases/legacy mappings. Публичные media URLs формирует общий adapter
+только из published gallery; preview остаётся staff-only. Перед AC-12 publish
+вызывай validateGallery(externalId, draft.gallery) внутри withReferenceWrite.
+Не удаляй media автоматически при ERP import/replacement; cleanup отдельно AC-22.
 
 ## Идентификаторы и DTO
 
