@@ -43,6 +43,7 @@ flowchart LR
 | POST /api/orders | order controller → Order, ExcelJS, nodemailer | Сохранение предшествует уведомлению |
 | POST /api/auth/register, /login | auth controller → User, bcrypt, JWT | Публичные; rate limit; frontend login скрыт flag |
 | GET /api/auth/me | JWT middleware → User select(-password) | Проверка токена; роли не применяются к записи товаров |
+| POST/DELETE /api/admin/session, GET /api/admin/me | Staff/StaffSession → общая staff/CSRF boundary | Отдельная cookie session, актуальные роли/version; [AC-10](staff-access.md) |
 | GET /health/live, /health/ready | process / mongoose ping | Live не требует БД, ready требует |
 
 API auth/orders имеют process-local rate limits 20/10 в минуту; Nginx добавляет
@@ -129,11 +130,17 @@ Frontend checkout — C:/store-new, ветка fix/a-03-a-04; путь не runt
 ## Авторизация и неиспользуемые возможности
 
 User хранит normalized email(unique), bcrypt password, name, roles(default user).
-Register проверяет validationResult; login пока не проверяет его. JWT middleware
+Register/login проверяют validationResult до IO (B-13). JWT middleware
 проверяет Bearer и подпись, записывает payload в req.user; применяется только к me. Публичный POST товара удалён;
 HTTP-создание не поддерживается независимо от роли JWT.
 JWT_SECRET/JWT_EXPIRES_IN читаются из env, сессии/refresh/recovery отсутствуют.
 Frontend IS_AUTH_ENABLED=false скрывает вход; backend endpoints остаются доступны.
+
+AC-10 добавляет отдельные staff_accounts/staff_sessions и cookie API `/api/admin`:
+сессии до 8 часов, CSRF/Origin, актуальные active/role/sessionVersion. Buyer auth
+не меняется. Admin CLI создаёт сотрудников/сбрасывает пароль/блокирует и отзывает
+сессии; [поток, CLI и Nginx-проверка](staff-access.md). Все будущие admin routers
+подключаются после общей защиты в routes/admin.routes.js; HTTP users UI отсутствует.
 
 Мультивыбор categories уже поддержан `$in`, но frontend flag выключен. Это кандидат
 на полезное применение после сквозной проверки, не автоматически готовая фича.

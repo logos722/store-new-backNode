@@ -73,6 +73,12 @@ sudo bash deploy/bin/enable-tls.sh admin@example.com /absolute/path/to/deploy
 
 Nginx проксирует API напрямую в Express, `/images/` в статические файлы Express, остальные страницы в Next.js. `/api/web-vitals` остаётся у Next.js. Входящие Forwarded-заголовки заменяются, общий доступ к API во время резервирования/импорта временно получает 503. Антиспам-лимиты работают и в Nginx, и в Express.
 
+Staff API `/api/admin` использует отдельную Secure/HttpOnly cookie и CSRF, buyer
+вход не включается. Первый admin и сотрудники создаются только операторской CLI:
+[staff access: команды, cookie/Origin и HTTPS smoke](../.agents/staff-access.md).
+Перед включением админки проверить этот smoke через целевой Nginx; наличие
+конфигурации и локального proxy-теста не означает проведённую production приёмку.
+
 ## 5. SSH-деплой и GitHub
 
 Сгенерировать новый отдельный ключ Ed25519; старый ключ считать раскрытым из-за прежнего debug-шага workflow. Удалить его из authorized_keys и обоих GitHub Secrets, проверить и удалить журналы с фрагментами ключа. Приватный ключ не хранить в репозиториях.

@@ -9,9 +9,9 @@ description: Работать с регистрацией, login, JWT, поль�
 которые требуют защиты. Текущая [карта](../../architecture.md) и B-01/B-13/B-18
 описывают ограничения, но перед работой сверяй действующий код.
 
-Register использует validationResult и bcrypt cost 12. Login имеет validators в
-route, но пока не использует результат; User schema lowercase/trim не заменяет
-единую нормализацию поиска и обработку unique race. JWT содержит userId/roles,
+Register/login используют validationResult до IO, canonical trim+lowercase email
+и обработку unique race (B-13 ниже). Register использует bcrypt cost 12.
+JWT содержит userId/roles,
 подписывается JWT_SECRET с JWT_EXPIRES_IN. Middleware проверяет Bearer и подпись,
 выставляет req.user, применяется только к `/me`; роли сами ничего не запрещают.
 
@@ -65,3 +65,16 @@ Register не выдаёт JWT и не зависит от этой конфиг
 HTTP test/auth-validation.test.cjs проверяет malformed scalar, canonical email,
 симулированную duplicate race, выпуск JWT и invalid expiry/secret до БД.
 Реальных аккаунтов нет. Проверки полного проекта: npm run validate.
+
+## AC-10: staff API и CLI
+
+Для `/api/admin` используй [staff access](../../staff-access.md): отдельные
+staff_accounts/staff_sessions, opaque cookie до 8h, CSRF+Origin, свежие
+active/role/sessionVersion на каждом запросе. Buyer JWT не даёт staff доступ.
+Новые admin routers подключай в routes/admin.routes.js после общей защиты,
+до fallback 404. Staff/admin имеют одинаковые права каталога; управление доступом
+только через scripts/staff-access.cjs с текущим admin и скрытым вводом пароля.
+Не запускай CLI против реального MONGO_URI в тестах. Bootstrap только empty store,
+reset/block/unblock/revoke повышают version; logout удаляет текущую session.
+HTTP/CLI unit suites и staff-access.integration.test.cjs (MONGOD_BINARY) проверяют
+матрицу, CSRF, отзыв, TTL expiry и реальные операции в изолированной Mongo.
