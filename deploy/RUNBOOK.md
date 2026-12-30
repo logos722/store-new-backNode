@@ -1,5 +1,11 @@
 # Gelion: установка и эксплуатация
 
+AC-06 добавляет закрытый multipart `/api/admin/imports`: [настройки и ограничения](../.agents/import-uploads.md).
+В `.env.example` IMPORT_UPLOAD_ROOT/IMPORT_7Z_PATH пусты: endpoint отвечает 503 до
+явной настройки приватного root и utility. Образ пока не содержит 7z и upload volume;
+их поставка, согласование Nginx body/timeouts и backup — AC-21/22. Не направлять
+upload в public/images и не включать production импорт только настройкой env.
+
 ## Что подготовлено и что ещё требуется
 
 Код рассчитан на один чистый Ubuntu 24.04 x86_64 VPS. Образы собираются на GitHub, а не на сервере. Требуются минимум 2 vCPU, 4 ГБ RAM, 60 ГБ SSD, публичный IPv4, доступ к GHCR/Docker Hub, исходящий SMTP. Рекомендуется 8 ГБ RAM и 80+ ГБ диска. Проверить отсутствие конфликта подсети `172.30.55.0/24`.

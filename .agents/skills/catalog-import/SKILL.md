@@ -71,6 +71,15 @@ optional fields, duplicate IDs, missing/zero/ambiguous price, offers и partial 
 XML Картинка не входит в ERP rows и не управляет gallery. Проверка schema/image paths
 выполняется дополнительно только для `--replace-catalog`.
 
+AC-06: [приватный upload 7z, конфигурация и cleanup](../../import-uploads.md).
+POST `/api/admin/imports` подключён после staff/CSRF, до JSON parser; только один
+multipart file, без query. Используй общий import-archive для listing/extraction,
+не разрешай 7z самому создавать paths/links. Файлы/checksum/server actor сохраняются
+до uploaded job; HTTP DTO без storage keys. При неоднозначном DB insert квитанция
+и файлы остаются для reconciliation, не удаляй их как обычную ошибку upload.
+TEST_7Z_PATH включает реальные Linux fixtures. Worker/cancel/reports — AC-07/08,
+apply — AC-09, production delivery — AC-21; один upload/process не заменяет lease.
+
 `--replace-catalog` — полная замена коллекции через staging + indexes + atomic rename.
 Обычная проверка кода не разрешает запуск replacement или rebuild на реальной БД.
 Production wrapper выполняет backup и maintenance; при изменении lifecycle смотри

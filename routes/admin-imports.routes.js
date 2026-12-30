@@ -1,0 +1,22 @@
+const express = require('express');
+const {uploadImport} = require('../services/import-upload');
+const {adminError} = require('../utils/admin-http');
+
+const router = express.Router();
+router.post('/imports', async (req, res) => {
+  if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid import query');
+  if (!/^multipart\/form-data(?:;|$)/i.test(req.get('content-type') || '')) {
+    return adminError(res, 415, 'UNSUPPORTED_FORMAT', 'Expected one multipart 7z file');
+  }
+  try {
+    const job = await uploadImport(req, res);
+    return res.status(202).json({contractVersion: 1, job});
+  } catch (error) {
+    const status = error.status || 503;
+    const diskFull = ['ENOSPC', 'EDQUOT'].includes(error.code);
+    const code = diskFull ? 'IMPORT_DISK_FULL' : error.status ? error.code : 'STORAGE_UNAVAILABLE';
+    return adminError(res, status, code, 'Import upload failed');
+  }
+});
+
+module.exports = router;
