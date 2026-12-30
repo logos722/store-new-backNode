@@ -85,8 +85,9 @@ suite включается `TEST_7Z_PATH=/absolute/path/to/7zz node --test test/
 Mongo insert в HTTP тесте замокирован, документ валидируется настоящей schema.
 CI устанавливает 7zip для этих тестов отдельно от production image.
 
-Docker/Nginx utility, volume, ACL, upload body/timeouts, durability mounts и host
-lock ещё AC-21/22. По умолчанию .env.example оставляет root/executable пустыми;
+Docker/Nginx utility, volume, ACL, upload body/timeouts и durability mounts —
+[AC-21](upload-infrastructure.md); backup/host lock — AC-22.
+По умолчанию .env.example оставляет root/executable пустыми;
 существующая поставка не становится production upload автоматически. Локальный
 Linux 7zz использован из [официальной поставки 7-Zip](https://www.7-zip.org/download.html),
 не добавлен в зависимости приложения. Cutover/миграция/ERP apply не выполняются.

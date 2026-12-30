@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const {ImportJob, ImportLease, CatalogState} = require('../models/catalog-storage.model');
 const {importLimits, importError} = require('./import-limits');
 const {prepareImport} = require('./import-preparation');
+const {saveImportReport, shrinkThreshold} = require('./import-report');
 
 const LEASE_MS = 60_000;
 const MAX_ATTEMPTS = 5;
@@ -53,7 +54,7 @@ async function finishJob(job, owner, state, fields = {}, code = null) {
 }
 
 async function runImportOnce({limits, priceTypeId, signal = new AbortController().signal,
-  prepare = prepareImport, leaseMs = LEASE_MS} = {}) {
+  prepare = prepareImport, leaseMs = LEASE_MS, shrinkWarningPercent = null} = {}) {
   signal.throwIfAborted();
   const owner = randomUUID();
   const now = new Date();
@@ -118,9 +119,16 @@ async function runImportOnce({limits, priceTypeId, signal = new AbortController(
       preparationTimeout = setTimeout(() => controller.abort(importError('IMPORT_TIMEOUT')),
         limits?.timeoutMs || 120000);
       const validation = await prepare(job, {limits, priceTypeId: configuredPriceType, signal: controller.signal});
+      controller.signal.throwIfAborted();
+      const report = await saveImportReport({...validation, archiveChecksum: job.archiveChecksum}, {
+        signal: controller.signal, shrinkWarningPercent,
+      });
       clearTimeout(preparationTimeout);
       controller.signal.throwIfAborted();
-      await finishJob(job, owner, validation.errorCount ? 'failed' : 'ready', {validation},
+      const {products, errorCount, warningCount} = validation;
+      await finishJob(job, owner, errorCount ? 'failed' : 'ready', {
+        validation: {products, errorCount, warningCount}, ...report,
+      },
         validation.errorCount ? 'IMPORT_INVALID' : null);
     }
     return true;
@@ -158,7 +166,8 @@ function startImportWorker({env = process.env, run = runImportOnce} = {}) {
   const tick = () => {
     if (active || controller.signal.aborted || mongoose.connection.readyState !== 1) return;
     active = (async () => {
-      await run({limits: importLimits(env), priceTypeId: env.COMMERCE_ML_PRICE_TYPE_ID, signal: controller.signal});
+      await run({limits: importLimits(env), priceTypeId: env.COMMERCE_ML_PRICE_TYPE_ID,
+        shrinkWarningPercent: shrinkThreshold(env), signal: controller.signal});
     })().catch(() => console.error('Import worker unavailable; inspect import jobs and storage configuration'))
       .finally(() => { active = null; });
   };

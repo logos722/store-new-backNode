@@ -31,7 +31,11 @@ test('preparation verifies archive and re-extracts into isolated scratch on each
     files: 100, reserveBytes: 1024,
   }};
   for (let attempt = 0; attempt < 2; attempt++) {
-    assert.deepEqual(await prepareImport(job, options), {products: 1, errorCount: 0, warningCount: 1});
+    const prepared = await prepareImport(job, options);
+    assert.equal(prepared.products, 1);
+    assert.equal(prepared.errorCount, 0);
+    assert.equal(prepared.rows.length, 1);
+    assert.equal(prepared.issues[0].code, 'ARTICLE_MISSING');
     assert.deepEqual(await fs.readdir(directory), ['archive.7z']);
   }
   await assert.rejects(prepareImport({...job, storageKey: '../escape'}, options), {code: 'IMPORT_INPUT_INVALID'});

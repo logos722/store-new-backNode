@@ -30,9 +30,6 @@ app.use("/api/orders", rateLimit({ windowMs: 60_000, limit: 10, standardHeaders:
 
 app.use("/images", express.static(path.join(__dirname, "public", "images")));
 
-// Подключаем БД
-if (require.main === module) connectDB();
-
 // Импорт роутов
 
 // в app.js
@@ -56,10 +53,14 @@ app.use("/api/orders", orderRoutes);
 
 // Запуск
 const PORT = process.env.PORT || 5000;
-if (require.main === module) {
+async function startServer() {
+  await require('./services/storage-check').checkStorage();
+  connectDB();
   const stopNotifications = require('./services/order-notifications').startNotificationWorker();
   const stopImports = require('./services/import-worker').startImportWorker();
   const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  // The import's own deadline (at most 600s) must run before Node's HTTP timeout.
+  server.requestTimeout = 660000;
   let shuttingDown = false;
   for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => {
     if (shuttingDown) return;
@@ -72,4 +73,9 @@ if (require.main === module) {
     setTimeout(() => process.exit(1), 15000).unref();
   });
 }
+if (require.main === module) startServer().catch(error => {
+  const codes = ['IMPORT_CONFIGURATION', 'STORAGE_CONFIGURATION', 'IMPORT_ARCHIVER_UNAVAILABLE', 'IMPORT_DISK_FULL'];
+  console.error('Startup storage check failed:', codes.includes(error.code) ? error.code : 'STORAGE_UNAVAILABLE');
+  process.exitCode = 1;
+});
 module.exports = app;

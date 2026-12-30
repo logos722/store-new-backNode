@@ -2,9 +2,10 @@
 
 AC-06 добавляет закрытый multipart `/api/admin/imports`: [настройки и ограничения](../.agents/import-uploads.md).
 В `.env.example` IMPORT_UPLOAD_ROOT/IMPORT_7Z_PATH пусты: endpoint отвечает 503 до
-явной настройки приватного root и utility. Образ пока не содержит 7z и upload volume;
-их поставка, согласование Nginx body/timeouts и backup — AC-21/22. Не направлять
-upload в public/images и не включать production импорт только настройкой env.
+явной настройки приватного root и utility. AC-21 поставляет 7z, persistent mounts
+и отдельные Nginx limits: [поставка и проверка](../.agents/upload-infrastructure.md).
+Backup/restore новых media/uploads и общий maintenance gate остаются AC-22.
+Не направлять upload в public/images и не включать production импорт только настройкой env.
 
 ## Что подготовлено и что ещё требуется
 

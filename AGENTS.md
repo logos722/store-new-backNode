@@ -7,6 +7,8 @@ service framework. Сохраняй простую структуру, пока 
 ## Перед изменениями
 
 - Прочитай [проектные правила](.agents/rules/project.md).
+- Перед работой с VPS прочитай [правило серверных операций](.agents/rules/server-operations.md)
+  и раздел доступа в [deploy-recovery](.agents/skills/deploy-recovery/SKILL.md).
 - Перед первой правкой прочитай [порядок код-ревью](.agents/rules/code-review.md)
   и зафиксируй исходное состояние изменений для ревью текущей задачи.
 - Для потоков между подсистемами используй [архитектуру](.agents/architecture.md).
@@ -26,7 +28,7 @@ service framework. Сохраняй простую структуру, пока 
 | [catalog-import](.agents/skills/catalog-import/SKILL.md) | Каталог, поиск, товар, изображения, CommerceML и индексы |
 | [orders-notifications](.agents/skills/orders-notifications/SKILL.md) | Заказ, DTO, Excel, SMTP, повторы и согласие |
 | [auth-access](.agents/skills/auth-access/SKILL.md) | Регистрация, login, JWT, роли и защита маршрутов |
-| [deploy-recovery](.agents/skills/deploy-recovery/SKILL.md) | Docker, Nginx, CI/CD, мониторинг, backup и восстановление |
+| [deploy-recovery](.agents/skills/deploy-recovery/SKILL.md) | SSH/sudo на VPS, Docker, Nginx, CI/CD, мониторинг, backup и восстановление |
 
 Корневой `AGENTS.md` — точка подключения: `.agents/rules/` не загружается
 автоматически всеми клиентами. Новые поддерживаемые инструкции размещай в

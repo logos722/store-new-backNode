@@ -1,4 +1,4 @@
-# AC-07: устойчивые задания импорта
+# AC-07/08: устойчивые задания и отчёты импорта
 
 `import_jobs` хранит lifecycle независимо от вкладки: автор/время upload, revision,
 history переходов, heartbeatAt, attempts, закреплённый server priceTypeId,
@@ -20,10 +20,58 @@ uploaded/ready без активного lease. Validating/applying/terminal н�
 
 Переходы подготовки: uploaded → validating → ready либо failed. При штатном stop
 validating → uploaded с history code IMPORT_SHUTDOWN. Failed/cancelled терминальны.
-Ready здесь означает только успешную строгую ERP-валидацию: отчёт сравнения,
-review и apply endpoints остаются AC-08/09. `canApply=false`, reportVersion=null;
-готовые ERP rows/сравнение пока не сохраняются. AC-08 должен повторно использовать
-общий parser и checksum, записать durable report до разрешения apply.
+Ready означает успешную строгую ERP-валидацию и сохранённый отчёт AC-08.
+Apply endpoint остаётся AC-09. Старые ready jobs без reportVersion требуют
+recalculate; canApply у них false.
+
+## Отчёт и подтверждение AC-08
+
+GET `/imports/:id/report` принимает только page/limit с общими лимитами.
+Возвращает envelope admin v1 с summary new/changed/missing/unchanged/errors/warnings,
+items `{externalId,change,fields:[{name,before,after}],issues}` и metadata:
+reportVersion, baseImportId, stale, canApply, previousCount, preparedCount,
+reductionPercent. Сравниваются sourceName/article/price/priceTypeId/currency/
+quantity/unit/unitCode/groupId. Нулевые price/quantity остаются 0; отсутствующие
+значения — null. Ошибочная выгрузка даёт validation items без ложного mass missing.
+В issue только severity/code/field/file/index, без raw XML/parser messages.
+Report доступен также у failed job с ERP validation errors. До отчёта — 409 INVALID_STATE.
+
+Worker под общим executor lease читает pinned activeImportId и immutable ProductErp.
+Каждая попытка создаёт случайный reportVersion. `import_report_items` хранит отдельные
+позиции с prepared row для AC-09; `import_jobs.report` — только summary/counts/checksum.
+Перед ready/failed все позиции записываются с majority, а job публикует версию
+одним fenced update. Старый executor может оставить orphan version, но не публикует
+её в job. Индекс `{reportVersion,position}` создаётся явным prepareCatalogStorage,
+как остальные storage indexes; автоматического maintenance при app import нет.
+Очистка старых/orphan версий — AC-22, сохранять версии незавершённых jobs.
+
+POST `/imports/:id/review` с `{reportVersion}` сохраняет server reviewId и reviewedBy,
+привязанные к job/version/base, и увеличивает revision. Успех возвращает
+`{contractVersion,reviewId,reportVersion,baseImportId}`. canApply=true только для
+этого actor, ready job без errors с review и совпадающим текущим activeImportId.
+Это предусловие будущего apply, а не включённый endpoint. Чужой review не подходит;
+после перезагрузки UI может явно подтвердить просмотр ещё раз (новый reviewId).
+Review не обещает прочтения каждой строки. UI обязан показать summary/warnings.
+
+После другого switch GET выдаёт stale=true/canApply=false, review — 409 REPORT_STALE.
+POST `/imports/:id/recalculate` с `{revision}` CAS переводит ready→validating без lease,
+очищает report/review/base и attempts; worker подбирает очередь тем же claimJob.
+202 job ещё не означает готовность нового отчёта. Повторно проверяются archive checksum,
+XML и pinned priceTypeId, создаются новая base/version и новое подтверждение.
+Гонки revision дают 409 REVISION_CONFLICT, неверное состояние — INVALID_STATE.
+Cancelled/failed jobs не пересчитываются. Cancel validating по-прежнему запрещён.
+
+Порог `IMPORT_SHRINK_WARNING_PERCENT` пуст по умолчанию; после проверки образцов
+допускается decimal >0..100. При reductionPercent>=порога добавляется CATALOG_SHRINK
+warning, без бизнес-запрета. Counts/percent показываются даже без порога.
+Некорректная конфигурация не запускает worker tick.
+
+AC-09 обязан под тем же executor lease вызвать `assertReviewedReport` с актуальным
+activeImportId, проверить archive checksum и prepared rows версии, затем сделать
+CAS switch по expected baseImportId. Предварительный HTTP canApply не заменяет
+эти проверки: другой switch может произойти после любого GET/review.
+Подготовка, GET/review/recalculate пишут только private report/job collections,
+не меняют catalog_state, product_erp, products, draft/published или публичные кэши.
 
 ## Исполнитель, lease и restart
 
@@ -83,11 +131,12 @@ expiry; uploaded при выключенном worker останется uploade
 Основные terminal codes: IMPORT_INVALID (ошибки ERP), IMPORT_INPUT_INVALID,
 IMPORT_CHECKSUM_MISMATCH, IMPORT_LIMIT_EXCEEDED, IMPORT_DISK_FULL,
 IMPORT_ARCHIVER_UNAVAILABLE, IMPORT_TIMEOUT, IMPORT_PREPARATION_FAILED,
-IMPORT_ATTEMPTS_EXHAUSTED, IMPORT_APPLY_INTERRUPTED. Детальный ERP report — AC-08;
+IMPORT_ATTEMPTS_EXHAUSTED, IMPORT_APPLY_INTERRUPTED. Детальный ERP report — GET report;
 сырой parser/OS/Mongo error не входит в job DTO. Ошибка конфигурации после claim —
 IMPORT_CONFIGURATION; исправление настроек требует нового upload для failed job.
 
-Доставка utility/mounts/Nginx — AC-21; общий host maintenance lock/retention — AC-22.
+Доставка utility/mounts/Nginx — [AC-21](upload-infrastructure.md);
+общий host maintenance lock/retention и backup новых файлов — AC-22.
 До этой интеграции production worker выключен. Для существующих backup/restore/
 replacement wrappers требуется maintenance и остановка **всех** backend workers;
 Mongo lease не координирует внешние CLI writers и не является lock для backup.
@@ -97,10 +146,12 @@ Mongo lease не координирует внешние CLI writers и не я�
 ## Проверки
 
 `test/import-jobs.test.cjs`: bounded validation/DTO, реальный parser thread/abort.
-`test/admin-import-jobs.test.cjs`: staff/CSRF, GET/cancel и приватность ошибок.
+`test/import-report.test.cjs`: fixture diff, missing/zero, shrink warning, apply guard.
+`test/admin-import-jobs.test.cjs`: staff/CSRF, GET/report/review/cancel и приватность ошибок.
 `test/import-worker.integration.test.cjs`: только отдельный временный standalone
 mongod при MONGOD_BINARY, без .env/MONGO_URI; два executor, heartbeat, fencing,
 expired recovery, shutdown, timeout, CAS cancel, post-switch recovery и reconnect.
+Также durable report/review, actor, stale/recalculate и неизменность ERP/cards.
 `test/import-preparation.integration.test.cjs` при TEST_7Z_PATH создаёт собственный
 7z fixture: повторная подготовка/checksum/scratch cleanup. Без binaries integration
 tests явно skipped. Linux/Docker delivery и host lock здесь не проверяются.
