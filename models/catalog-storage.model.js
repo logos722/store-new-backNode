@@ -91,6 +91,8 @@ const importJobSchema = new mongoose.Schema({
   baseImportId: {type: String, default: null},
   reportVersion: {type: String, default: null},
   reviewId: {type: String, default: null},
+  reviewedBy: {type: String, default: null},
+  report: {type: mongoose.Schema.Types.Mixed, default: null},
   archiveChecksum: {type: String, required: true},
   archiveBytes: {type: Number, min: 1, validate: Number.isSafeInteger},
   extractedBytes: {type: Number, min: 0, validate: Number.isSafeInteger},
@@ -136,6 +138,13 @@ const identifierSchema = new mongoose.Schema({
 }, storageOptions);
 
 module.exports = {
+  ImportReportItem: mongoose.model('ImportReportItem', new mongoose.Schema({
+    _id: {type: String, required: true},
+    reportVersion: {type: String, required: true},
+    position: {type: Number, required: true},
+    item: {type: mongoose.Schema.Types.Mixed, required: true},
+    row: {type: mongoose.Schema.Types.Mixed, default: null},
+  }, storageOptions).index({reportVersion: 1, position: 1}, {unique: true}), 'import_report_items'),
   ProductCard: mongoose.model('ProductCard', productCardSchema, 'products'),
   ProductErp: mongoose.model('ProductErp', productErpSchema, 'product_erp'),
   CatalogState: mongoose.model('CatalogState', catalogStateSchema, 'catalog_state'),

@@ -84,8 +84,11 @@ multipart file, без query. Используй общий import-archive дл�
 TEST_7Z_PATH включает реальные fixtures. AC-07: [lifecycle worker](../../import-jobs.md),
 GET/history/cancel, main-only opt-in IMPORT_WORKER_ENABLED, global Mongo lease и
 fencing job writes; archive checksum/re-extraction per attempt, parser thread с abort.
-Не включай canApply до durable report/review AC-08 и apply AC-09. Они обязаны
-использовать тот же executor lease; catalog_state recovery выполняется до нового switch.
+AC-08: durable report items/prepared rows, base/version, actor review и recalculate —
+в том же [потоке](../../import-jobs.md). canApply — динамическое предусловие для actor,
+не разрешение обходить AC-09. Apply обязан под общим executor lease повторить
+assertReviewedReport/checksum и CAS switch по baseImportId; catalog_state recovery
+выполняется до нового switch. Не применять rows orphan/старой reportVersion.
 Не удаляй файлы cancelled/orphan jobs автоматически: retention/host lock — AC-22,
 production delivery — AC-21. Перед внешними maintenance writers останови все workers.
 
