@@ -74,7 +74,7 @@ function normalizedSearch(field) {
   return {$replaceAll: {input: expression, find: 'ё', replacement: 'е'}};
 }
 
-function createCatalogReader({mode = 'legacy', references, stateModel = CatalogState,
+function createCatalogReader({mode = 'legacy', references = require('./catalog-reference-reader').createReferenceReader(), stateModel = CatalogState,
   cardModel = ProductCard, legacyModel = Product} = {}) {
   async function pin() {
     if (mode === 'legacy') return legacyReader(legacyModel);
@@ -169,7 +169,39 @@ function persistentReader(model, state, references) {
     return result;
   };
   return {
-    version: state.catalogVersion,
+    version: references.version ? JSON.stringify([state.catalogVersion, references.version]) : state.catalogVersion,
+    async tree() {
+      if (!Array.isArray(references.categories)) throw new CatalogUnavailable();
+      const counts = await aggregate([...base(), {$unwind: '$categoryPath'},
+        {$group: {_id: '$categoryPath', count: {$sum: 1}}}]);
+      const byId = new Map(counts.map(row => [row._id, row.count]));
+      return references.categories.map(category => ({...category, productCount: byId.get(category.id) || 0}))
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
+    },
+    async filters(identifier) {
+      const categoryMatch = await references.categoryMatch(identifier);
+      if (!categoryMatch) return null;
+      if (!Array.isArray(references.definitions)) throw new CatalogUnavailable();
+      const [result] = await aggregate([...base(categoryMatch), {$facet: {
+        price: [{$match: {price: {$ne: null}}}, {$group: {_id: null, min: {$min: '$price'}, max: {$max: '$price'}}}],
+        categories: [{$group: {_id: {id: '$published.content.categoryId', name: '$category'}, count: {$sum: 1}}},
+          {$sort: {'_id.id': 1}}],
+        attributes: [{$unwind: '$attributes'}, {$match: {'attributes.definitionId': {
+          $in: references.definitions.map(definition => definition.id),
+        }}}, {$group: {_id: {id: '$attributes.definitionId', value: '$attributes.value'}, count: {$sum: 1}}},
+          {$sort: {'_id.id': 1, '_id.value': 1}}],
+      }}]);
+      const selectedId = references.resolveCategory?.(identifier);
+      const attributes = references.definitions.flatMap(definition => {
+        const values = result.attributes.filter(row => row._id.id === definition.id)
+          .map(row => ({value: row._id.value, count: row.count}));
+        return values.length ? [{definitionId: definition.id, type: definition.type,
+          ...(definition.type === 'number' ? {unit: definition.unit} : {}), values}] : [];
+      });
+      return {categoryId: selectedId || identifier,
+        price: {min: result.price[0]?.min ?? null, max: result.price[0]?.max ?? null},
+        categories: result.categories.map(row => ({...row._id, count: row.count})), attributes};
+    },
     async detail(identifier) {
       let products = await aggregate([...base({externalId: identifier}), {$limit: 1}]);
       if (!products.length) products = await aggregate([...base({slug: identifier}), {$limit: 1}]);

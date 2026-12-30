@@ -5,6 +5,7 @@
 [public DTO/ошибки/свежесть](admin-catalog-public-v1.md).
 Endpoints ниже предлагаются к реализации зависимыми задачами. AC-10 реализует
 session/me/logout и общую границу доступа: [состояние и эксплуатация](../staff-access.md).
+AC-04 реализует categories/attribute-definitions: [фактический API и ограничения](../catalog-references.md).
 Остальные endpoints ещё не реализованы этим контрактом.
 
 ## Общие правила и доступ
@@ -170,12 +171,14 @@ Unpublish/delete published/manual slug edit endpoints отсутствуют в 
 ## Категории и definitions — AC-04/16
 
 GET `/categories`: все узлы, включая inactive, плюс revision каждого.
-POST `/categories`: `{name,slug,parentId,sortOrder,active}`.
+POST `/categories`: `{name,slug,parentId,sortOrder,active,legacyGroupIds?}`.
 PATCH `/categories/:id`: `{revision,...changedFields}`.
 DELETE `/categories/:id`: `{revision}`; удаление допустимо лишь для пустого узла
 без детей, draft/published references и legacy aliases, иначе 409 CATEGORY_IN_USE.
 Успех create 201, patch 200 с узлом/новой revision и invalidation status; delete 204.
 Node fields: id,name,slug,aliases,parentId,sortOrder,active,revision,updatedAt/By.
+Additive legacyGroupIds — явный append-only ERP mapping (до 100 IDs), общий
+namespace с ID/slug/aliases. GET categories возвращает `{contractVersion,catalogVersion,categories}`.
 name 1..200, slug 1..100 `[A-Za-z0-9-]+`, sortOrder целое 0..1e6,
 parentId string|null, active boolean; запрещены циклы/несуществующий parent.
 Slug/aliases уникальны в своём registry; case handling legacy PVC подтверждается

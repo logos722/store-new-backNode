@@ -35,12 +35,14 @@ const reader = createCatalogReader({mode: 'persistent', references});
 const requestReader = await reader.pin();
 ```
 
-В AC-04/11 нужно реализовать production `references` adapter. После AC-09,
+AC-04 реализует [production references adapter](catalog-references.md), используемый
+по умолчанию при явном создании persistent reader. Media stages остаются AC-11.
+После AC-09,
 AC-17…20/23 и проверки mapping заменить default composition **одновременно для
 всех handlers и order**, отдельным согласованным релизом. Текущий код не содержит
-production adapter и не может включить новый контракт случайно. Fixture adapter
+автоматического переключателя и не может включить новый контракт случайно. Fixture adapter
 в тестах не является готовым справочником и не переносится в production.
-Без adapter/state/activeImportId/catalogVersion persistent pin завершается
+Без registry/state/activeImportId/catalogVersion persistent pin завершается
 CATALOG_UNAVAILABLE, без fallback на legacy цену.
 
 ## Граница references для AC-04/11
@@ -64,7 +66,7 @@ CATALOG_UNAVAILABLE, без fallback на legacy цену.
 
 Объект не должен читать catalog_state повторно. Adapter отвечает за согласованное
 чтение справочника и reference validation. AC-04 endpoints tree/filters используют
-тот же published/pinned reader при реализации; здесь эти endpoints не добавлены.
+тот же published/pinned reader; AC-04 добавляет их без самостоятельного включения.
 Входящие HTTP параметры никогда не превращаются в stages/Mongo selectors.
 
 ## Снимок, DTO и заказ

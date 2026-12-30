@@ -120,11 +120,12 @@ test('staff HTTP boundary: actor matrix, CSRF, revocation, errors, cookies and l
       const me = await request('/me', session);
       assert.equal(me.status, 200);
       assert.deepEqual(await me.json(), session.dto);
-      // Future catalog routes are not implemented by AC-10. The shared boundary
-      // still permits both staff roles and enforces CSRF before returning 404.
+      // The shared boundary permits both roles; AC-04 categories then validate
+      // the body, while remaining future routes still return 404.
       for (const path of ['/products/id/publish', '/imports/id/apply', '/media', '/categories']) {
         assert.equal((await request(path, {method: 'POST', cookie: session.cookie})).status, 403);
-        assert.equal((await request(path, {method: 'POST', body: {revision: 1}, ...session})).status, 404);
+        assert.equal((await request(path, {method: 'POST', body: {revision: 1}, ...session})).status,
+          path === '/categories' ? 400 : 404);
       }
       assert.equal((await request('/products/id', {method: 'PATCH', body: '{', ...session})).status, 400);
       assert.equal((await request('/products/id', {method: 'PATCH', body: '{', cookie: session.cookie})).status, 403);

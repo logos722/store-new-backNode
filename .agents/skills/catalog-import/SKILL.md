@@ -20,12 +20,19 @@ AC-02: [storage schemaVersion=2 и порядок индексов](../../catalo
 Storage mutations пока не вызываются из HTTP. AC-03 подключает
 [общий reader](../../catalog-reader.md): default legacy исключает документы новой
 схемы, raw getAll стал bounded DTO. Persistent режим проверен с fixture adapter;
-production references AC-04/11 и coordinated cutover ещё не подключены. Не включай
+Production references AC-04 реализованы: [registry/adapter/tree/filters](../../catalog-references.md),
+media stages остаются AC-11, coordinated cutover ещё не выполнен. Не включай
 draft writers/миграцию на рабочей БД до готовности всего перехода. Меняй composition
 reader одновременно для public handlers и нового заказа; replay должен остаться до pin.
 ProductCard обновляет ту же products на месте, ERP отдельно; повторный импорт
 использует setOnInsert, а не replacement. Подготовка unique slug/registry требует
 preflight и остановленных writers. Не запускай её автоматически при app import.
+
+Категории/definitions и draft mutations используют `withReferenceWrite`; AC-12
+публикует внутри этого же durable gate. Lock не истекает: crash recovery только
+при остановленных writers по catalog-references.md. Reference mutations сохраняют
+pending invalidation вместе с registry; AC-20 поглощает intent с CAS по version.
+Не удаляй aliases/legacy mappings и не создавай публичные media URLs до AC-11.
 
 ## Идентификаторы и DTO
 

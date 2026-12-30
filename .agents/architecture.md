@@ -33,6 +33,8 @@ flowchart LR
 | Mount / route | Обработчик / данные | Потребитель и особенности |
 | --- | --- | --- |
 | GET /api/categories | category controller → общий catalog reader | `{categories}`; текстовые категории, не UUID групп |
+| GET /api/catalog-tree, /api/catalog-filters/:categoryId | Общий pinned reader | [AC-04](catalog-references.md); до persistent cutover 503 |
+| /api/admin/categories, /api/admin/attribute-definitions | Staff/CSRF → reference service → CAS registry | [AC-04](catalog-references.md); reference/draft write gate |
 | GET /api/catalog/:category | catalog controller → общий catalog reader | Legacy `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,limit,totalPages,total}` |
 | GET /api/product | product.getAll → общий catalog reader | Bounded public array, page/limit и metadata headers; использование frontend не найдено |
 | GET /api/product/:id | product.getById | externalId **или** slug; stock=quantity, characteristics частично отсутствуют в схеме |
@@ -63,10 +65,14 @@ ProductCard — второй view products с draft/published/revision, product_
 catalog_state, import_jobs и registry общего пространства ID/slug. Индексы создаются
 только явным maintenance шагом после collision preflight; legacy поля и URL
 не мигрируются автоматически. Старый replacement отказывает при schemaVersion>=2.
+AC-04 добавляет [справочники, adapter и tree/filters](catalog-references.md):
+атомарный registry, строгие значения и общий durable write gate с draft writer.
+AC-12 publish должен использовать тот же gate. Media adapter остаётся AC-11;
+новый публичный режим не включён.
 AC-03 подключает [общий reader](catalog-reader.md) ко всем public handlers и новому
 заказу. Default остаётся legacy, но bounded DTO и visibility исключают документы
 новой схемы из legacy выдач. Persistent reader с pinned activeImportId реализован
-и проверен изолированно; production reference adapter AC-04/11 и включение нового
+и проверен изолированно; reference adapter AC-04 готов, media AC-11 и включение нового
 контракта до готовности FE/AC-09/23 закрыты. Миграция и ERP switch не выполнялись.
 
 После B-08 catalog/search используют utils/queryParameters.js: query validation

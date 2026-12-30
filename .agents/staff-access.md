@@ -34,8 +34,9 @@ sessionVersion и отзывает все прежние сессии сотру
 проверки сессии/CSRF, до будущих handlers; для multipart нужен отдельный parser
 в профильном router. Staff и admin имеют одинаковые права каталога:
 редактирование, публикация, apply, media. Управления пользователями по HTTP нет.
-Сами catalog/media/import endpoints реализуются отдельными AC-задачами; тесты
-AC-10 проверяют общую границу этих путей, а не несуществующие обработчики.
+AC-04 подключает [categories/attribute-definitions](catalog-references.md) за этой
+границей. Остальные catalog/media/import endpoints реализуются отдельными
+AC-задачами; тесты AC-10 проверяют также общую границу будущих путей.
 
 ## Cookie, Origin и Nginx
 

@@ -45,6 +45,7 @@ const orderRoutes = require("./routes/order.routes");
 const authRoutes = require("./routes/auth.routes");
 
 app.use("/api/categories", categoryRoutes);
+app.use("/api", require('./routes/catalog-references.routes'));
 app.use("/api/auth", authRoutes);
 app.use("/api/catalog", catalogRoutes);
 app.use("/api/product", productRoutes);
