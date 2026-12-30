@@ -44,3 +44,24 @@ XML-импортом. Найденных frontend callers POST нет; внеш�
 production не проверены. Если потребуется ручное HTTP-создание, это отдельная
 задача с подтверждённым сценарием, role check, ограниченным DTO и валидацией.
 Регрессия: 	est/product-access.test.cjs; импорт: 	est/import.test.cjs.
+
+## B-13: validation и email
+
+Register/login проверяют validationResult до IO; ошибки 400 не включают values
+из validators. Email ограничен строкой 254 символа и canonical trim+lowercase,
+без provider-specific удаления точек/plus tag. Model lowercase/trim сохранён;
+миграция существующих записей не выполняется. Импортированные в обход модели
+данные с иной нормализацией требуют отдельной проверки коллизий.
+
+Duplicate precheck и Mongo 11000 дают одинаковый 409 Registration unavailable.
+Это раскрывает факт недоступности адреса, как прежний explicit duplicate ответ;
+устранение account enumeration/timing здесь не заявляется. Login использует
+единый Invalid credentials для отсутствующего пользователя/неверного пароля.
+JWT_SECRET должен быть непустым, JWT_EXPIRES_IN — поддерживаемой библиотекой
+положительной длительностью; ошибка даёт 503 до User.findOne, без значений env.
+Register не выдаёт JWT и не зависит от этой конфигурации. Это request-time проверка,
+не общая startup env validation B-17 и не оценка стойкости секрета.
+
+HTTP test/auth-validation.test.cjs проверяет malformed scalar, canonical email,
+симулированную duplicate race, выпуск JWT и invalid expiry/secret до БД.
+Реальных аккаунтов нет. Проверки полного проекта: npm run validate.
