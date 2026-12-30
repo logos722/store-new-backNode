@@ -10,6 +10,8 @@ const app = express();
 app.disable("x-powered-by");
 // Only the host gateway running Nginx and local development connections.
 app.set("trust proxy", ["loopback", "172.30.55.1"]);
+// Staff API owns parsing/errors and has no cross-origin credentialed access.
+app.use("/api/admin", require("./routes/admin.routes"));
 // Middleware
 app.use(cors({ origin: process.env.PUBLIC_URL || "https://gelionaqua.ru",
   exposedHeaders: ['X-Catalog-Contract-Version', 'X-Catalog-Version', 'X-Page', 'X-Limit', 'X-Total', 'X-Total-Pages'],
