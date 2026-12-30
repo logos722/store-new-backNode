@@ -90,7 +90,9 @@ AC-08: durable report items/prepared rows, base/version, actor review и recalcu
 assertReviewedReport/checksum и CAS switch по baseImportId; catalog_state recovery
 выполняется до нового switch. Не применять rows orphan/старой reportVersion.
 Не удаляй файлы cancelled/orphan jobs автоматически: retention/host lock — AC-22,
-production delivery — AC-21. Перед внешними maintenance writers останови все workers.
+production delivery — [AC-21](../../upload-infrastructure.md). Перед внешними
+maintenance writers останови все workers. Production writers не включать до
+согласованного backup uploads/media и maintenance AC-22.
 
 `--replace-catalog` — полная замена коллекции через staging + indexes + atomic rename.
 Обычная проверка кода не разрешает запуск replacement или rebuild на реальной БД.

@@ -135,7 +135,8 @@ IMPORT_ATTEMPTS_EXHAUSTED, IMPORT_APPLY_INTERRUPTED. Детальный ERP repo
 сырой parser/OS/Mongo error не входит в job DTO. Ошибка конфигурации после claim —
 IMPORT_CONFIGURATION; исправление настроек требует нового upload для failed job.
 
-Доставка utility/mounts/Nginx — AC-21; общий host maintenance lock/retention — AC-22.
+Доставка utility/mounts/Nginx — [AC-21](upload-infrastructure.md);
+общий host maintenance lock/retention и backup новых файлов — AC-22.
 До этой интеграции production worker выключен. Для существующих backup/restore/
 replacement wrappers требуется maintenance и остановка **всех** backend workers;
 Mongo lease не координирует внешние CLI writers и не является lock для backup.

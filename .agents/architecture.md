@@ -105,9 +105,10 @@ AC-06 добавляет [приватный upload 7z](import-uploads.md): ог
 [устойчивую подготовку](import-jobs.md): opt-in main worker, global Mongo lease,
 heartbeat/fencing, parser thread, restart/shutdown и post-switch recovery primitive,
 историю/GET/cancel. AC-08 сохраняет построчный diff/prepared rows, base/version,
-review actor и stale/recalculate, не меняя публичный каталог. Apply — AC-09,
-production utility/mounts/Nginx — AC-21.
-До настройки upload закрыт 503; worker по умолчанию выключен.
+review actor и stale/recalculate, не меняя публичный каталог. Apply — AC-09.
+[AC-21](upload-infrastructure.md) поставляет utility/mounts/Nginx и preflight.
+До настройки upload закрыт 503; production writers ждут backup AC-22,
+worker по умолчанию выключен.
 
 `rebuild-search-fields.js` обходит текущие товары cursor/bulkWrite партиями 1000;
 это изменяющая БД миграция, не диагностика. Перед запуском нужна конкретная среда
@@ -173,10 +174,12 @@ Compose: frontend:3000 и backend:5000 опубликованы только н�
 Nginx на хосте перезаписывает X-Forwarded-For; gateway 172.30.55.1 и loopback
 доверены в Express. Менять subnet/trust proxy нужно согласованно.
 Контейнер backend — непривилегированный node, cap_drop ALL, read-only bind mounts
-images/xml; есть лимиты памяти, healthchecks и rotation container logs.
+images/xml и приватные read/write uploads/media с UID1000. Есть storage preflight,
+init, shutdown grace 30s, лимит backend 1536m, healthchecks и rotation container logs.
 
 CI: npm ci → production audit → validate → mocked deploy tests → shellcheck/bash -n
-→ Compose config → Docker build/liveness. Push master публикует GHCR digest и
+→ Compose config → Docker build/liveness → изолированные Nginx upload/persistence
+checks AC-21. Push master публикует GHCR digest и
 деплоит через verified SSH forced command; PR публикацию/деплой не запускает.
 `deploy.sh` разрешает только frontend/backend + digest, использует общий flock,
 проверяет health/categories и откатывает image env при неуспехе. Изменение кода

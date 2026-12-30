@@ -1,6 +1,6 @@
 ---
 name: deploy-recovery
-description: Изменять Docker/Compose, Nginx, GitHub CI/CD, импорт, мониторинг и backup/restore Store New с сохранением изоляции и процедуры отката.
+description: Подключаться к VPS Store New по SSH/sudo, диагностировать и изменять Docker/Compose, Nginx, CI/CD, мониторинг и backup/restore с сохранением изоляции и отката.
 ---
 
 # Деплой и восстановление
@@ -8,6 +8,23 @@ description: Изменять Docker/Compose, Nginx, GitHub CI/CD, импорт,
 Начни с `deploy/RUNBOOK.md`, фактических Compose/Nginx/workflow и
 [архитектуры](../../architecture.md). Наличие runbook не подтверждает применение
 конфигурации на VPS. Не запускай production scripts для проверки синтаксиса.
+
+## Доступ к production VPS
+
+Для SSH, sudo, диагностики и применения настроек сначала прочитай
+[правило серверных операций](../../rules/server-operations.md) и
+[Production VPS](references/production-vps.md): там адрес/ключ этой машины,
+разблокировка SSH-agent, порядок действий при запросе sudo, staging/отчёты и
+последнее проверенное состояние сервера. Для чисто локальной правки Docker/CI
+подключение к VPS не требуется.
+
+AC-21: [поставка uploads/media](../../upload-infrastructure.md). Перед Compose up
+подготовить private roots через prepare-storage.sh (0700, UID1000, без symlinks).
+Mounts не создают host paths; storage preflight main требует доступный 7z/запись/диск.
+Проверять отдельные точные Nginx locations и Docker recreation через
+`node deploy/checks/upload-infrastructure.mjs IMAGE`. Старый backup не покрывает
+uploads/media; production writers не включать до AC-22. Изменения серверных файлов
+и фактическое пересоздание контейнера — разные шаги, фиксировать оба.
 
 ## Связанные условия
 
