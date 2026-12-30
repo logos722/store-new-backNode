@@ -40,6 +40,7 @@ const productCardSchema = new mongoose.Schema({
   schemaVersion: {type: Number, enum: [2], default: 2, required: true, immutable: true},
   draft: {type: contentSchema, required: true},
   published: {type: publishedSchema, default: null},
+  publicationInvalidation: {type: String, enum: ['pending', 'complete']},
   revision: {type: Number, default: 1, required: true, min: 1, validate: Number.isSafeInteger},
   createdAt: {type: Date, required: true},
   createdBy: {type: String, required: true},
@@ -47,6 +48,8 @@ const productCardSchema = new mongoose.Schema({
   updatedBy: {type: String, required: true},
 }, storageOptions);
 productCardSchema.index({externalId: 1}, {unique: true});
+productCardSchema.index({schemaVersion: 1, updatedAt: -1, externalId: 1});
+productCardSchema.index({schemaVersion: 1, publicationInvalidation: 1, 'published.revision': 1});
 productCardSchema.index({slug: 1}, {
   name: 'catalog_slug_unique', unique: true,
   partialFilterExpression: {slug: {$type: 'string'}}, collation: {locale: 'simple'},

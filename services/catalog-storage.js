@@ -1,4 +1,5 @@
 const {createHash} = require('node:crypto');
+const contentInput = require('./catalog-content');
 const {
   ProductCard, ProductErp, CatalogState, ImportJob, ImportLease, CatalogIdentifier,
 } = require('../models/catalog-storage.model');
@@ -81,28 +82,17 @@ async function saveProductDraft({externalId, revision, draft, actor}) {
   if (!Number.isSafeInteger(revision) || revision < 1 || revision >= Number.MAX_SAFE_INTEGER) {
     throw storageError('INVALID_REVISION');
   }
-  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) throw storageError('INVALID_DRAFT');
-  const allowed = new Set(['name', 'description', 'categoryId', 'attributes', 'gallery']);
+  if (!contentInput.validDraftPatch(draft)) throw storageError('INVALID_DRAFT');
   const fields = Object.keys(draft);
-  if (!fields.length || fields.some(field => !allowed.has(field))) throw storageError('INVALID_DRAFT');
-  for (const field of fields) {
-    const value = draft[field];
-    if (['attributes', 'gallery'].includes(field)) {
-      if (!Array.isArray(value) || value.length > (field === 'gallery' ? 20 : 100)) {
-        throw storageError('INVALID_DRAFT');
-      }
-    } else if (typeof value !== 'string' && !(field === 'categoryId' && value === null)) {
-      throw storageError('INVALID_DRAFT');
-    }
-  }
   await requirePersistentCatalog();
   const {withReferenceWrite, loadReferences, validateContent} = require('./catalog-references');
   return withReferenceWrite(async () => {
     const registry = await loadReferences();
     const current = await ProductCard.findOne({externalId, schemaVersion: 2}).lean();
     if (!current) throw storageError('PRODUCT_NOT_FOUND');
+    if (current.revision !== revision) throw storageError('REVISION_CONFLICT');
     if (draft.gallery !== undefined) await require('./media').validateGallery(externalId, draft.gallery);
-    if (registry.revision > 0) validateContent({...current.draft, ...draft}, registry);
+    validateContent({...current.draft, ...draft}, registry);
     const updates = Object.fromEntries(fields.map(field => [`draft.${field}`, draft[field]]));
     const product = await ProductCard.findOneAndUpdate(
       {externalId, schemaVersion: 2, revision},

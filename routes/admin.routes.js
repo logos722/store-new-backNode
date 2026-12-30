@@ -46,6 +46,7 @@ router.get('/me', (req, res) => {
   return ctrl.me(req, res);
 });
 router.delete('/session', ctrl.logout);
+router.use(require('./admin-products.routes'));
 router.use(require('./admin-catalog-references.routes'));
 router.use((_req, res) => adminError(res, 404, 'NOT_FOUND', 'Admin route not found'));
 router.use((error, _req, res, _next) => {

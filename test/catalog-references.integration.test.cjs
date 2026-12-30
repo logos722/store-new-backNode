@@ -175,7 +175,7 @@ test('AC-04 references, production adapter, HTTP access and query plans on isola
         {code: 'INVALID_ATTRIBUTE'});
     }
     await assert.rejects(saveProductDraft({externalId: 'a', revision: 1, actor: 'staff',
-      draft: {attributes: [{definitionId: numeric.id, type: 'number', value: '20'}]}}), {code: 'INVALID_ATTRIBUTE'});
+      draft: {attributes: [{definitionId: numeric.id, type: 'number', value: '20'}]}}), {code: 'INVALID_DRAFT'});
     // The persistent gate also covers draft writers, not just HTTP reference edits.
     await withReferenceWrite(async () => {
       await assert.rejects(mutate('definitions', 'patch', numeric.id, {revision: numeric.revision, name: 'blocked'}),

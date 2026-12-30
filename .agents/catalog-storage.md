@@ -36,9 +36,9 @@ legacy externalId завершается `LEGACY_PRODUCT_NOT_MIGRATED`.
 массивы заменяются целиком, no-op увеличивает revision. Обновляются updatedAt/By,
 published, legacy поля, ERP и catalogVersion остаются прежними. Stale revision —
 `REVISION_CONFLICT`, неизвестный ID — `PRODUCT_NOT_FOUND`. Автор передаётся только
-доверенным серверным caller. Проверка staff/CSRF, ссылок на категории/definitions/
-assets и типизированных значений по справочнику обязательна в AC-12 до подключения
-этой операции к HTTP; одна schema validation не заменяет эти проверки.
+доверенным серверным caller. [AC-12](catalog-editor.md) подключает операцию к HTTP
+после staff/CSRF, с точной проверкой JSON types, ссылок на категории/definitions/
+assets и типизированных значений; одна schema validation не заменяет эти проверки.
 
 `insertErpRow` вставляет отдельную строку. Повтор идентичного содержимого возвращает
 прежнюю строку; другая строка с тем же importId+externalId — `ERP_SNAPSHOT_CONFLICT`.

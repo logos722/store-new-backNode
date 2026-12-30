@@ -31,8 +31,8 @@ child decoder hard deadline 10 секунд (Sharp processing timeout 8 секу
 
 Upload не меняет draft/published. `saveProductDraft` проверяет до CAS уникальный
 ordered gallery <=20, alt<=300, существование assets и принадлежность externalId;
-первый элемент главный. AC-12 должен вызывать `validateGallery` повторно перед
-publish внутри `withReferenceWrite`; HTTP edit/publish в AC-11 не добавляются.
+первый элемент главный. [AC-12](catalog-editor.md) вызывает `validateGallery`
+повторно перед publish внутри `withReferenceWrite`; HTTP edit/publish в AC-11 не добавляются.
 
 GET `/api/admin/media/:id/preview` staff-only, private/no-store. GET `/api/media/:id`
 проверяет published gallery товара-владельца и отдаёт только bytes с правильным MIME

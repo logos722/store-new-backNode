@@ -38,7 +38,7 @@ mapping или categoryIds определения. Перенос товаров
 `withReferenceWrite` сериализует reference mutations и `saveProductDraft` через
 `catalog_reference_write_lock`, `_id:catalog`, уникальный owner. При конкуренции
 короткое ожидание до 100 повторов с паузой 10 мс, затем 409 REFERENCE_BUSY.
-AC-12 обязан выполнять проверку draft и CAS публикации **внутри того же gate**;
+[AC-12](catalog-editor.md) выполняет проверку draft и CAS публикации **внутри того же gate**;
 отдельная проверка версий в форме недостаточна. Импорт создаёт только draft с
 categoryId=null и пустыми attributes, поэтому не вводит ссылок в обход gate.
 

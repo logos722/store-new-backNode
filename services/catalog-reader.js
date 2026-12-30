@@ -2,6 +2,7 @@ const Product = require('../models/product.model');
 const {ProductCard, CatalogState} = require('../models/catalog-storage.model');
 const {host} = require('../constants/url');
 const {toMinor} = require('./order-contract');
+const {publicationVersion, catalogVersion} = require('./catalog-publication');
 
 class CatalogUnavailable extends Error {
   constructor() { super('Catalog unavailable'); this.code = 'CATALOG_UNAVAILABLE'; }
@@ -90,7 +91,8 @@ function createCatalogReader({mode = 'legacy', references = require('./catalog-r
     });
     if (!Array.isArray(referenceReader?.stages) || typeof referenceReader.categoryMatch !== 'function')
       throw new CatalogUnavailable();
-    return persistentReader(cardModel, state, referenceReader);
+    const publication = await publicationVersion(cardModel);
+    return persistentReader(cardModel, state, referenceReader, publication);
   }
   return {pin};
 }
@@ -124,7 +126,7 @@ function legacyReader(model) {
   };
 }
 
-function persistentReader(model, state, references) {
+function persistentReader(model, state, references, publication) {
   // references supplies read-only aggregation stages from AC-04/11. They use
   // published.content exclusively, never draft or mutable ERP pointers.
   const published = {
@@ -169,7 +171,7 @@ function persistentReader(model, state, references) {
     return result;
   };
   return {
-    version: references.version ? JSON.stringify([state.catalogVersion, references.version]) : state.catalogVersion,
+    version: catalogVersion(state, references, publication),
     async tree() {
       if (!Array.isArray(references.categories)) throw new CatalogUnavailable();
       const counts = await aggregate([...base(), {$unwind: '$categoryPath'},

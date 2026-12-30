@@ -121,10 +121,10 @@ test('staff HTTP boundary: actor matrix, CSRF, revocation, errors, cookies and l
       assert.equal(me.status, 200);
       assert.deepEqual(await me.json(), session.dto);
       // The shared boundary permits both roles before endpoint input validation.
-      for (const [path, status] of [['/products/id/publish', 404], ['/imports/id/apply', 404],
+      for (const [path, status] of [['/products/id/publish', 400], ['/imports/id/apply', 404],
         ['/media', 415], ['/categories', 400]]) {
         assert.equal((await request(path, {method: 'POST', cookie: session.cookie})).status, 403);
-        assert.equal((await request(path, {method: 'POST', body: {revision: 1}, ...session})).status,
+        assert.equal((await request(path, {method: 'POST', body: path === '/products/id/publish' ? {revision: 0} : {revision: 1}, ...session})).status,
           status);
       }
       assert.equal((await request('/products/id', {method: 'PATCH', body: '{', ...session})).status, 400);

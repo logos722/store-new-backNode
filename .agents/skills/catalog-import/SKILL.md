@@ -17,7 +17,7 @@ API: сверяй состояние зависимостей с GitHub и ко�
 старый replacement после появления постоянного редакторского контента.
 
 AC-02: [storage schemaVersion=2 и порядок индексов](../../catalog-storage.md).
-Storage mutations пока не вызываются из HTTP. AC-03 подключает
+AC-12 подключает draft/publish к защищённому HTTP. AC-03 подключает
 [общий reader](../../catalog-reader.md): default legacy исключает документы новой
 схемы, raw getAll стал bounded DTO. Persistent режим проверен с fixture adapter;
 Production references AC-04 реализованы: [registry/adapter/tree/filters](../../catalog-references.md),
@@ -37,6 +37,13 @@ pending invalidation вместе с registry; AC-20 поглощает intent �
 только из published gallery; preview остаётся staff-only. Перед AC-12 publish
 вызывай validateGallery(externalId, draft.gallery) внутри withReferenceWrite.
 Не удаляй media автоматически при ERP import/replacement; cleanup отдельно AC-22.
+
+AC-12 подключает [editor API](../../catalog-editor.md) после staff/CSRF boundary.
+Точные draft JSON types проверяются до IO, reference/media validity — внутри gate.
+Publish сохраняет published и publicationInvalidation одной CAS; AC-20 подтверждает
+intent по published.revision, оставляя поле complete, без повторного publish.
+Public token включает точную сумму этих published revisions; save его не меняет.
+Preview допускает неполный draft и использует только защищённые media URLs.
 
 ## Идентификаторы и DTO
 
