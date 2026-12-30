@@ -38,6 +38,7 @@ router.post('/session', loginLimit, (req, res, next) => {
 // Every current and future admin operation passes through this boundary.
 // Mount product/category/media/import routers BELOW it, never directly in app.js.
 router.use(requireStaff, requireStaffCsrf);
+router.use(require('./admin-imports.routes'));
 router.use(express.json({limit: '256kb'}));
 router.get('/me', (req, res) => {
   if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid query');

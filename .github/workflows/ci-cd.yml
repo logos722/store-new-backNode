@@ -25,12 +25,18 @@ jobs:
       - name: Validate server configuration
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck
+          sudo apt-get install -y shellcheck 7zip
           shellcheck -e SC1091 deploy/bin/*.sh
           for f in deploy/bin/*.sh; do bash -n "$f"; done
           cp deploy/mongo.env.example deploy/mongo.env
           cp .env.example deploy/backend.env
           docker compose --env-file deploy/images.env.example -f deploy/compose.yml config --quiet
+
+      - name: Validate real Linux import archives
+        run: |
+          export TEST_7Z_PATH="$(command -v 7zz || command -v 7z)"
+          test -n "$TEST_7Z_PATH"
+          node --test test/import-archive.test.cjs test/import-upload.test.cjs test/import-archive.integration.test.cjs test/admin-imports.test.cjs
 
       - name: Build production container and check liveness
         run: |

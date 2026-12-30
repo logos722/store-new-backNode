@@ -35,6 +35,7 @@ flowchart LR
 | GET /api/categories | category controller → общий catalog reader | `{categories}`; текстовые категории, не UUID групп |
 | GET /api/catalog-tree, /api/catalog-filters/:categoryId | Общий pinned reader | [AC-04](catalog-references.md); до persistent cutover 503 |
 | /api/admin/categories, /api/admin/attribute-definitions | Staff/CSRF → reference service → CAS registry | [AC-04](catalog-references.md); reference/draft write gate |
+| POST /api/admin/imports | Staff/CSRF → multipart → 7z stdout → private storage → ImportJob | [AC-06](import-uploads.md); uploaded, без worker/apply |
 | GET /api/catalog/:category | catalog controller → общий catalog reader | Legacy `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,limit,totalPages,total}` |
 | GET /api/product | product.getAll → общий catalog reader | Bounded public array, page/limit и metadata headers; использование frontend не найдено |
 | GET /api/product/:id | product.getById | externalId **или** slug; stock=quantity, characteristics частично отсутствуют в схеме |
@@ -98,6 +99,10 @@ slug/поисковые поля, проверяет legacy документы �
 rename с dropTarget. `insertMany` используется на native collection, Mongoose save
 middleware здесь не выполняется. Дубликаты externalId отклоняются, slug — нет.
 inStock по умолчанию true не эквивалентен quantity>0.
+
+AC-06 добавляет [приватный upload 7z](import-uploads.md): оглавление и фактические
+квоты, cleanup до DB insert, checksum и uploaded job. Worker/report/apply —
+AC-07…09, production utility/mounts/Nginx — AC-21. До настройки upload закрыт 503.
 
 `rebuild-search-fields.js` обходит текущие товары cursor/bulkWrite партиями 1000;
 это изменяющая БД миграция, не диагностика. Перед запуском нужна конкретная среда
