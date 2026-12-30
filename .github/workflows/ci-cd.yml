@@ -11,7 +11,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Mongo 8.0.34 refuses newer host kernels (SERVER-121912 / SERVER-136848).
+    # The Ubuntu 22.04 runner currently uses the compatible 6.8 kernel series.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
