@@ -44,6 +44,7 @@ router.get('/me', (req, res) => {
   return ctrl.me(req, res);
 });
 router.delete('/session', ctrl.logout);
+router.use(require('./admin-catalog-references.routes'));
 router.use((_req, res) => adminError(res, 404, 'NOT_FOUND', 'Admin route not found'));
 router.use((error, _req, res, _next) => {
   if (error.type === 'entity.too.large') return adminError(res, 413, 'UPLOAD_TOO_LARGE', 'Request too large');

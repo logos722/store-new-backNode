@@ -96,17 +96,24 @@ async function saveProductDraft({externalId, revision, draft, actor}) {
     }
   }
   await requirePersistentCatalog();
-  const updates = Object.fromEntries(fields.map(field => [`draft.${field}`, draft[field]]));
-  const product = await ProductCard.findOneAndUpdate(
-    {externalId, schemaVersion: 2, revision},
-    {$set: {...updates, updatedAt: new Date(), updatedBy: actor}, $inc: {revision: 1}},
-    {returnDocument: 'after', runValidators: true},
-  ).lean();
-  if (!product) {
-    const exists = await ProductCard.exists({externalId, schemaVersion: 2});
-    throw storageError(exists ? 'REVISION_CONFLICT' : 'PRODUCT_NOT_FOUND');
-  }
-  return product;
+  const {withReferenceWrite, loadReferences, validateContent} = require('./catalog-references');
+  return withReferenceWrite(async () => {
+    const registry = await loadReferences();
+    const current = await ProductCard.findOne({externalId, schemaVersion: 2}).lean();
+    if (!current) throw storageError('PRODUCT_NOT_FOUND');
+    if (registry.revision > 0) validateContent({...current.draft, ...draft}, registry);
+    const updates = Object.fromEntries(fields.map(field => [`draft.${field}`, draft[field]]));
+    const product = await ProductCard.findOneAndUpdate(
+      {externalId, schemaVersion: 2, revision},
+      {$set: {...updates, updatedAt: new Date(), updatedBy: actor}, $inc: {revision: 1}},
+      {returnDocument: 'after', runValidators: true},
+    ).lean();
+    if (!product) {
+      const exists = await ProductCard.exists({externalId, schemaVersion: 2});
+      throw storageError(exists ? 'REVISION_CONFLICT' : 'PRODUCT_NOT_FOUND');
+    }
+    return product;
+  });
 }
 
 async function insertErpRow(row) {

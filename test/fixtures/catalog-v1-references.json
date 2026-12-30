@@ -1,0 +1,30 @@
+{
+  "productBase": {
+    "name": "Published",
+    "description": "",
+    "article": null,
+    "currency": "RUB",
+    "groupId": null,
+    "category": "fittings",
+    "categoryId": "leaf",
+    "categoryPath": ["root", "leaf"],
+    "image": null,
+    "gallery": [],
+    "attributes": [
+      {"definitionId": "text-definition", "type": "text", "value": "$text"},
+      {"definitionId": "number-definition", "type": "number", "value": 20, "unit": "мм"},
+      {"definitionId": "enum-definition", "type": "enum", "value": "red"},
+      {"definitionId": "bool-definition", "type": "bool", "value": false}
+    ],
+    "characteristics": {"text": "$text", "number": "20 мм", "enum": "Красный", "bool": "Нет"},
+    "publishedRevision": 1,
+    "contractVersion": 1,
+    "catalogVersion": "[\"erp-first\",\"reference-version\"]"
+  },
+  "productCases": [
+    {"id": "a", "slug": "url-a", "fullName": "ERP", "price": 10, "stock": 0, "unit": "шт", "unitCode": "796", "inStock": false, "availability": "on_request", "canPurchase": true, "reason": null},
+    {"id": "zero", "slug": "url-zero", "fullName": "ERP", "price": 0, "stock": 3, "unit": "шт", "unitCode": "796", "inStock": true, "availability": "available", "canPurchase": true, "reason": null},
+    {"id": "missing", "slug": "url-missing", "fullName": null, "price": null, "stock": null, "unit": null, "unitCode": null, "inStock": false, "availability": "unavailable", "canPurchase": false, "reason": "ERP_MISSING"}
+  ],
+  "emptyCategory": {"contractVersion": 1, "catalogVersion": "[\"erp-first\",\"reference-version\"]", "category": "empty", "products": [], "page": 1, "limit": 10, "total": 0, "totalPages": 0}
+}
