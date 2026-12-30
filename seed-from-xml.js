@@ -70,6 +70,117 @@ async function parseXmlFile(path) {
   });
 }
 
+function optionalNode(value, location) {
+  if (value === undefined || value === null || value === "") return {};
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${location}: expected one XML node`);
+  }
+  return value;
+}
+
+function nodeList(value, location) {
+  if (value === undefined || value === null || value === "") return [];
+  const values = Array.isArray(value) ? value : [value];
+  return values.map((entry, index) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new Error(`${location}[${index}]: expected XML node`);
+    }
+    return entry;
+  });
+}
+
+function xmlText(value, location, required = false) {
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new Error(`${location}: required text is missing`);
+    return undefined;
+  }
+  if (typeof value !== "string") throw new Error(`${location}: expected text`);
+  return value;
+}
+
+function mergeCatalog(catalogData, offersData) {
+  const catalogRoot = optionalNode(catalogData.КоммерческаяИнформация, "import root");
+  const classifier = optionalNode(catalogRoot.Классификатор, "Классификатор");
+  const properties = optionalNode(classifier.Свойства, "Свойства");
+  const categoryPropIds = nodeList(properties.Свойство, "Свойство")
+    .filter(def => def.Наименование === "Категория")
+    .map(def => xmlText(def.Ид, "Свойство.Ид", true));
+  const catalog = optionalNode(catalogRoot.Каталог, "Каталог");
+  const productsNode = optionalNode(catalog.Товары, "Товары");
+  const productsArr = nodeList(productsNode.Товар, "Товар");
+  const offersRoot = optionalNode(offersData.КоммерческаяИнформация, "offers root");
+  const offersPackage = optionalNode(offersRoot.ПакетПредложений, "ПакетПредложений");
+  const offersContainer = optionalNode(offersPackage.Предложения, "Предложения");
+  const offersArr = nodeList(offersContainer.Предложение, "Предложение");
+
+  // Собираем карту предложений по Ид
+  const offerMap = Object.create(null);
+  offersArr.forEach((o) => {
+    offerMap[xmlText(o.Ид, "Предложение.Ид", true)] = o;
+  });
+
+  // Маппим и формируем конечные объекты
+  const merged = productsArr.map((p) => {
+    const externalId = xmlText(p.Ид, "Товар.Ид", true);
+    const name = xmlText(p.Наименование, `Товар ${externalId}.Наименование`, true);
+    const location = `Товар ${externalId}`;
+    const requisitesNode = optionalNode(p.ЗначенияРеквизитов, `${location}.ЗначенияРеквизитов`);
+    const requisites = nodeList(requisitesNode.ЗначениеРеквизита, `${location}.ЗначениеРеквизита`);
+    const requisiteValue = key => xmlText(requisites.find(r => r.Наименование === key)?.Значение, `${location}.${key}`);
+    const groupNode = optionalNode(p.Группы, `${location}.Группы`);
+    const groupIds = groupNode.Ид === undefined ? [] : (Array.isArray(groupNode.Ид) ? groupNode.Ид : [groupNode.Ид]);
+    const groups = groupIds.map(id => xmlText(id, `${location}.Группы.Ид`, true));
+    const unitNode = typeof p.БазоваяЕдиница === "string" ? { _: p.БазоваяЕдиница } : optionalNode(p.БазоваяЕдиница, `${location}.БазоваяЕдиница`);
+    const o = offerMap[externalId] || {};
+    const prices = optionalNode(o.Цены, `Предложение ${externalId}.Цены`);
+    const offerPrice = optionalNode(prices.Цена, `Предложение ${externalId}.Цена`);
+    // Цена
+    const price = offerPrice.ЦенаЗаЕдиницу
+      ? parseFloat(offerPrice.ЦенаЗаЕдиницу)
+      : 0;
+    // Количество
+    const quantity = o.Количество ? parseFloat(o.Количество) : 0;
+    // Описание из тега <Описание>
+    const description = xmlText(p.Описание, `${location}.Описание`) || requisiteValue("Полное наименование") || "";
+    const slug = generateSlug(name);
+    const image = xmlText(p.Картинка, `${location}.Картинка`) || requisiteValue("ОписаниеФайла") || null;
+
+    let category = null;
+    const valsNode = optionalNode(p.ЗначенияСвойств, `${location}.ЗначенияСвойств`);
+    const vals = valsNode.ЗначенияСвойства;
+    if (vals) {
+      const valsArr = nodeList(vals, `${location}.ЗначенияСвойства`);
+      const catVal = valsArr.find(
+        (v) => categoryPropIds.includes(v.Ид) && v.Значение
+      );
+      if (catVal && catVal.Значение) {
+        category = xmlText(catVal.Значение, `${location}.Категория`);
+      }
+    }
+
+    return {
+      externalId,
+      name,
+      fullName: name,
+      slug,
+      name_search: normalizeRu(name),
+      fullName_search: normalizeRu(name),
+      description,
+      unit: xmlText(unitNode._, `${location}.БазоваяЕдиница`),
+      unitCode: xmlText(unitNode.Код, `${location}.КодЕдиницы`),
+      groupId: groups[0],
+      weight: parseFloat(requisiteValue("Вес") || 0),
+      price,
+      currency: offerPrice.Валюта || null,
+      quantity,
+      image,
+      category,
+    };
+  });
+
+  return merged;
+}
+
 async function run() {
   const mode = process.argv[2];
   if (!["--validate-only", "--replace-catalog"].includes(mode)) {
@@ -80,89 +191,7 @@ async function run() {
   const catalogData = await parseXmlFile("./data/import.xml");
   const offersData = await parseXmlFile("./data/offers.xml");
 
-  // Собираем список ID свойств категории из классификатора
-  const propsDefs =
-    catalogData.КоммерческаяИнформация.Классификатор.Свойства.Свойство;
-  const propsArr = Array.isArray(propsDefs) ? propsDefs : [propsDefs];
-  const categoryPropIds = propsArr
-    .filter((def) => def.Наименование === "Категория")
-    .map((def) => def.Ид);
-
-  // Извлекаем массивы товаров и предложений
-  const itemsNode = catalogData.КоммерческаяИнформация.Каталог.Товары.Товар;
-  const offersNode =
-    offersData.КоммерческаяИнформация.ПакетПредложений.Предложения.Предложение;
-  const productsArr = Array.isArray(itemsNode) ? itemsNode : [itemsNode];
-  const offersArr = Array.isArray(offersNode) ? offersNode : [offersNode];
-
-  // Собираем карту предложений по Ид
-  const offerMap = {};
-  offersArr.forEach((o) => {
-    offerMap[o.Ид] = o;
-  });
-
-  // Маппим и формируем конечные объекты
-  const merged = productsArr.map((p) => {
-    const o = offerMap[p.Ид] || {};
-    // Цена
-    const price = o.Цены?.Цена?.ЦенаЗаЕдиницу
-      ? parseFloat(o.Цены.Цена.ЦенаЗаЕдиницу)
-      : 0;
-    // Количество
-    const quantity = o.Количество ? parseFloat(o.Количество) : 0;
-    // Описание из тега <Описание>
-    const description =
-      p.Описание ||
-      p.ЗначенияРеквизитов.ЗначениеРеквизита.find(
-        (r) => r.Наименование === "Полное наименование"
-      )?.Значение ||
-      "";
-
-    const slug = p.Наименование ? generateSlug(p.Наименование) : "";
-
-    // Путь к картинке
-    const image =
-      p.Картинка ||
-      p.ЗначенияРеквизитов.ЗначениеРеквизита.find(
-        (r) => r.Наименование === "ОписаниеФайла"
-      )?.Значение ||
-      null;
-
-    let category = null;
-    const vals = p.ЗначенияСвойств?.ЗначенияСвойства;
-    if (vals) {
-      const valsArr = Array.isArray(vals) ? vals : [vals];
-      const catVal = valsArr.find(
-        (v) => categoryPropIds.includes(v.Ид) && v.Значение
-      );
-      if (catVal && catVal.Значение) {
-        category = catVal.Значение;
-      }
-    }
-
-    return {
-      externalId: p.Ид,
-      name: p.Наименование,
-      fullName: p.Наименование,
-      slug,
-      name_search: normalizeRu(p.Наименование || ""),
-      fullName_search: normalizeRu(p.Наименование || ""),
-      description,
-      unit: p.БазоваяЕдиница._,
-      unitCode: p.БазоваяЕдиница.Код,
-      groupId: Array.isArray(p.Группы.Ид) ? p.Группы.Ид[0] : p.Группы.Ид,
-      weight: parseFloat(
-        p.ЗначенияРеквизитов.ЗначениеРеквизита.find(
-          (r) => r.Наименование === "Вес"
-        )?.Значение || 0
-      ),
-      price,
-      currency: o.Цены?.Цена?.Валюта || null,
-      quantity,
-      image,
-      category,
-    };
-  });
+  const merged = mergeCatalog(catalogData, offersData);
 
   if (!merged.length) throw new Error("Refusing empty catalog");
   const ids = new Set();
@@ -203,7 +232,9 @@ async function run() {
   await mongoose.disconnect();
 }
 
-run().catch((err) => {
+module.exports = { mergeCatalog };
+
+if (require.main === module) run().catch((err) => {
   console.error("Catalog import failed:", err.message);
   mongoose.disconnect().finally(() => process.exit(1));
 });
