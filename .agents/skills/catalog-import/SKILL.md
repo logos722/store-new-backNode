@@ -62,9 +62,14 @@ Mongoose hooks: импорт заполняет производные поля 
 
 ## Изменение импорта
 
-`--validate-only` проверяет XML/images до Mongo. Для fixtures используй временный
-cwd с data/import.xml, offers.xml и public/images. Покрой singleton/array, missing
-optional fields, duplicate IDs/slug, числа, offers и небезопасные пути.
+AC-05: [общий CommerceML parser и строгий ERP v1](../../commerceml.md).
+CLI и будущий admin worker используют `services/commerceml.js`; не дублируй правила.
+`--validate-only` проверяет оба полных XML без Mongo и без image files; явный
+priceTypeId обязателен. Для fixtures используй временный cwd с data/import.xml,
+offers.xml; public/images нужен только legacy replacement. Покрой singleton/array,
+optional fields, duplicate IDs, missing/zero/ambiguous price, offers и partial export.
+XML Картинка не входит в ERP rows и не управляет gallery. Проверка schema/image paths
+выполняется дополнительно только для `--replace-catalog`.
 
 `--replace-catalog` — полная замена коллекции через staging + indexes + atomic rename.
 Обычная проверка кода не разрешает запуск replacement или rebuild на реальной БД.

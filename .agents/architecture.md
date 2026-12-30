@@ -89,9 +89,11 @@ name_search/fullName_search. `normalizeRu` обрезает пробелы, пр
 Индекс `{category,inStock,price}` не совпадает с основным фильтром groupId/quantity;
 его полезность требует explain на репрезентативной тестовой БД.
 
-`seed-from-xml.js` читает data/import.xml и offers.xml целиком через xml2js,
-связывает по Ид, строит slug/поисковые поля, проверяет документы и пути изображений.
-`--validate-only` заканчивается до подключения к Mongo. `--replace-catalog`
+AC-05: `seed-from-xml.js` читает data/import.xml и offers.xml целиком через общий
+`services/commerceml.js`: [строгая ERP-проверка и интерфейс для admin worker](commerceml.md).
+`--validate-only` требует явный priceTypeId, проверяет оба полных XML и связи offers,
+не загружает Mongo и не требует фото. `--replace-catalog` дополнительно строит legacy
+slug/поисковые поля, проверяет legacy документы и указанные image paths, затем
 создаёт staging collection, вставляет документы, создаёт schema indexes и выполняет
 rename с dropTarget. `insertMany` используется на native collection, Mongoose save
 middleware здесь не выполняется. Дубликаты externalId отклоняются, slug — нет.
