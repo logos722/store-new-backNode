@@ -49,6 +49,12 @@ uploads/media; AC-22 добавляет [полный backup/maintenance](../../
 
 ## Проверка
 
+AC-23: [каталожная копия и миграционная репетиция](../../catalog-migration.md).
+export-catalog-rehearsal.sh под host lock читает только products/images/XML из
+текущего backend, не останавливая production. Это не полный backup. CLI миграции
+принимает только isolated loopback ac23_* БД; production cutover требует отдельного
+запроса, offline host wrapper с обоими locks и подтверждённого внешнего restore.
+
 Для shell-изменений: `bash -n`, shellcheck и `bash deploy/test/deploy.sh` в Linux
 с flock и нужными утилитами. Тест подменяет docker/curl/logger, но не все Linux
 утилиты. Git Bash без flock не подтверждает прохождение теста. Проверяй Compose

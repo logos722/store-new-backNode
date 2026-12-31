@@ -246,4 +246,18 @@ function persistentReader(model, state, references, publication) {
   };
 }
 
-module.exports = {...createCatalogReader(), createCatalogReader, CatalogUnavailable};
+// One process-level choice is shared by public controllers, references and new
+// orders. Replaying a saved order still precedes catalog lookup in its controller.
+function createConfiguredCatalogReader(env = process.env) {
+  const mode = env.CATALOG_READER_MODE || 'legacy';
+  if (!['legacy', 'persistent'].includes(mode)) throw Object.assign(new Error('CATALOG_READER_CONFIGURATION'), {code: 'CATALOG_READER_CONFIGURATION'});
+  const reader = createCatalogReader({mode});
+  return {async pin() {
+    if (mode === 'persistent' && !await CatalogState.db.db.collection('catalog_migrations').findOne({status: 'complete'}, {projection: {_id: 1}})) {
+      throw new CatalogUnavailable();
+    }
+    return reader.pin();
+  }};
+}
+
+module.exports = {...createConfiguredCatalogReader(), createCatalogReader, createConfiguredCatalogReader, CatalogUnavailable};

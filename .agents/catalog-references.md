@@ -87,7 +87,8 @@ text/finite number/enum option ID/strict boolean, scope через предко�
 
 Persistent `createCatalogReader({mode:'persistent'})` по умолчанию использует
 production `catalog-reference-reader`. App по-прежнему экспортирует legacy mode;
-нет env/query/header activation. GET `/api/catalog-tree` и
+query/header не включают новый режим; AC-23 добавляет явный deployment setting
+CATALOG_READER_MODE=persistent после completed migration. GET `/api/catalog-tree` и
 `/api/catalog-filters/:categoryId` используют тот же экспортированный reader, что
 product/catalog/search/orders. До coordinated cutover возвращают 503
 CATALOG_UNAVAILABLE вместо второго независимо включённого каталога.

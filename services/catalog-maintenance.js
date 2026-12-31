@@ -198,4 +198,4 @@ async function diagnoseImports(db, now = new Date()) {
   return result;
 }
 
-module.exports = {createManifest, verifyReferences, cleanupCatalog, diagnoseImports};
+module.exports = {fileInventory, createManifest, verifyReferences, cleanupCatalog, diagnoseImports};
