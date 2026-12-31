@@ -136,9 +136,11 @@ inStock=true означает stock>0; не означает canPurchase. Доп
 категории в legacy mapping, не как categoryId. Не использовать их для новых ID.
 `category` и `categories` одновременно по-прежнему 400.
 
-`GET /api/categories` остаётся `{categories:string[]}` как адаптер имён конечных
+`GET /api/categories` сохраняет `categories:string[]` как адаптер имён конечных
 категорий published товаров; draft не добавляет distinct значения. Новые callers
-переходят на catalog-tree/filters. Raw `/api/product` до первого draft обязан
+переходят на catalog-tree/filters. Persistent ответ также содержит additive
+`contractVersion:1,catalogVersion`; legacy shape остаётся `{categories}`.
+Raw `/api/product` до первого draft обязан
 использовать bounded reader и public DTO. Для сохранения array shape metadata
 передаётся headers `X-Catalog-Contract-Version:1`, `X-Catalog-Version`, `X-Page`,
 `X-Limit`, `X-Total`, `X-Total-Pages`; при cross-origin чтении expose этих headers
@@ -187,6 +189,10 @@ SSR/metadata/sitemap читают текущие опубликованные д
 всегда private no-store. Proxy передаёт status/version/cache headers.
 Nginx не должен кэшировать API. Media URLs immutable, legacy `/images` остаются
 с прежним cache TTL; новые фото не подменяют файл по старому ключу.
+
+Backend реализация и оставшаяся FE приёмка: [AC-20 handoff](../plans/ac-20-backend-handoff.md).
+Серверный consumer подтверждает durable intents при политике no-store; complete
+не означает доставку обновлений всем браузерам. Диагностика staff описана в handoff.
 
 `catalogVersion` — непрозрачный token публичной версии, меняется после ERP switch,
 publish, category/definition mutations; draft save его не меняет. AC-20 реализует

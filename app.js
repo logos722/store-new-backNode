@@ -8,6 +8,7 @@ const { rateLimit } = require("express-rate-limit");
 
 const app = express();
 app.disable("x-powered-by");
+app.disable('etag');
 // Only the host gateway running Nginx and local development connections.
 app.set("trust proxy", ["loopback", "172.30.55.1"]);
 // Staff API owns parsing/errors and has no cross-origin credentialed access.
@@ -16,6 +17,13 @@ app.use("/api/admin", require("./routes/admin.routes"));
 app.use(cors({ origin: process.env.PUBLIC_URL || "https://gelionaqua.ru",
   exposedHeaders: ['X-Catalog-Contract-Version', 'X-Catalog-Version', 'X-Page', 'X-Limit', 'X-Total', 'X-Total-Pages'],
 }));
+// Cover routing/parser errors as well as successful catalog responses. Media
+// keeps its immutable/legacy cache policy and is deliberately outside this list.
+app.use(['/api/categories', '/api/catalog', '/api/product', '/api/search',
+  '/api/catalog-tree', '/api/catalog-filters'], (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use(express.json({ limit: "256kb" }));
 app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
 app.get("/health/ready", async (_req, res) => {
@@ -58,6 +66,7 @@ async function startServer() {
   connectDB();
   const stopNotifications = require('./services/order-notifications').startNotificationWorker();
   const stopImports = require('./services/import-worker').startImportWorker();
+  const stopCatalogInvalidation = require('./services/catalog-invalidation').startCatalogInvalidationWorker();
   const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   // The import's own deadline (at most 600s) must run before Node's HTTP timeout.
   server.requestTimeout = 660000;
@@ -67,7 +76,7 @@ async function startServer() {
     shuttingDown = true;
     stopNotifications();
     const httpClosed = new Promise(resolve => server.close(resolve));
-    Promise.all([httpClosed, stopImports()])
+    Promise.all([httpClosed, stopImports(), stopCatalogInvalidation()])
       .then(() => mongoose.disconnect()).then(() => process.exit(0))
       .catch(() => process.exit(1));
     setTimeout(() => process.exit(1), 15000).unref();

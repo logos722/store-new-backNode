@@ -117,9 +117,9 @@ Tree/filters не раскрывают assets. Fixture AC-03 для production �
 coordinated cutover остаётся отдельной задачей.
 
 Mutation атомарно оставляет durable pending intent вместе с новым registry token.
-AC-20 должен поглощать его с CAS по version и повторять invalidation после restart,
-не повторяя бизнес-mutation. Здесь worker invalidation/Next cache refresh не добавлен;
-pending честно остаётся pending, no-store не отключает старые frontend кэши.
+[AC-20 backend](plans/ac-20-backend-handoff.md) поглощает его с CAS по version и
+повторяет invalidation после restart, не повторяя бизнес-mutation. Серверный
+complete подтверждает no-store обработку; старые frontend кэши отключает FE.
 
 ## Проверки и frontend fixtures
 
