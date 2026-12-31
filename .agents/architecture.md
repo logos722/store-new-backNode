@@ -206,7 +206,10 @@ encrypted restic, retention/check. Общий lock согласует backup/cle
 Restore drill поднимает изолированные Mongo/app в internal network без host ports,
 проверяет hashes/indexes/files/references и catalog reader. Конфигурация/секреты требуют
 отдельного источника восстановления. systemd проверяет disk/TLS/backup age и health;
-GitHub monitor — опциональный внешний health/TLS check с переходом к failure.
+GitHub monitor — опциональный внешний health/TLS check с уведомлениями о сбое
+и восстановлении. Подтверждённое состояние хранится в истории успешных шагов
+уведомления; ошибки API/SMTP не подтверждают переход. Настройка, maintenance
+и ограничения описаны в [monitoring.md](monitoring.md).
 
 ## Карта влияния изменений
 

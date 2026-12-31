@@ -21,8 +21,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --omit=dev
-      - run: node scripts/monitor.cjs
+      - name: Probe service
+        id: probe
+        run: node scripts/monitor.cjs --probe
+      - name: Notify transition
+        if: ${{ always() && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') && vars.MONITOR_MAINTENANCE != 'true' }}
+        run: node scripts/monitor.cjs --notify
         env:
+          HEALTH_STATUS: ${{ steps.probe.outcome }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SMTP_HOST: ${{ secrets.MONITOR_SMTP_HOST }}
           SMTP_PORT: ${{ secrets.MONITOR_SMTP_PORT }}
