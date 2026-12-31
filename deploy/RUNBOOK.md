@@ -238,6 +238,40 @@ manifest всей БД, индексы, SHA-256 files, references, health и р�
 за проверенные. Контейнеры/сеть удаляются, восстановленные файлы остаются.
 Цель 4 часа проверяется измерением полного восстановления.
 
+### Проверка скачанного на ПК restic repository
+
+`deploy/bin/restore-downloaded-backup.sh` — отдельный drill для
+`gelion-backup.tar` + `gelion-backup.tar.sha256`, доставленных в новый staging
+`/home/gelion-admin/ac24-local-restore-*` (0700). Вместе нужны
+`deploy/checks/safe-backup-extract.py`, `deploy/checks/downloaded-restore-probe.cjs`
+и `scripts/restore-application.cjs`. Перед запуском сверить hashes кода/архива.
+Скрипт запускается `sudo bash STAGE/restore-downloaded-backup.sh`, без аргументов;
+пароль sudo вводит оператор, secrets в staging не копировать.
+
+Используются credentials из существующего защищённого `/opt/gelion/backup.env`,
+но restic repository всегда явно переопределён на извлечённую скачанную копию.
+`restic check --read-data` и restore последнего по времени snapshot выполняются
+с --no-lock только на этой приватной offline-копии, без изменения живого repository.
+Новый `/opt/gelion-local-restore.*`, internal Docker network, отдельные Mongo/app
+не публикуют ports и не используют production data mounts. Общий host flock
+сериализует обслуживание; рабочий backend не останавливается. Mongo TTL off,
+app без workers/SMTP, контейнеры ограничены 768/512 MiB и 1 CPU каждый.
+
+Проверяются настоящий saved image, HTTP product ID/slug и images/media по hashes,
+references и неизменность восстановленных документов/индексов/files при чтении.
+При наличии source manifest требуется его точное совпадение. Старые копии без
+manifest и uploads/media проверяются с явными ограничениями: пустые roots
+создаются **только в drill**; это не подтверждает полноту нового AC-22 backup.
+Backend env/SMTP/JWT/SSH не восстанавливаются; reader mode определяется по
+восстановленной migration metadata. Частично мигрированная БД отклоняется.
+
+После выхода удаляются только созданные drill containers/network и временный
+app.env. Восстановленные файлы/private.log остаются в новом root-only каталоге;
+оператор самостоятельно смотрит private.log при ошибке, не публикуя его целиком.
+Внешний отчёт содержит фазы, snapshot ID, image digest и counts без документов.
+Проверки: `python deploy/test/safe-backup-extract.py`, Linux
+`bash deploy/test/downloaded-backup.sh`, `node deploy/checks/downloaded-restore-check.mjs IMAGE`.
+
 При полной потере VPS: создать новый сервер, повторить bootstrap, восстановить доступ к S3/пароль restic и секреты, выполнить restore drill, перенести восстановленные изображения/XML и дамп в новый Compose, загрузить дамп через mongorestore с root auth, выставить сохранённые digest, запустить приложения, проверить и только затем направить DNS. Не запускать импорт XML поверх восстановленной БД. Перенос восстановленного Mongo data-dir между версиями не использовать; работать через logical dump.
 
 Перед запуском проверить:

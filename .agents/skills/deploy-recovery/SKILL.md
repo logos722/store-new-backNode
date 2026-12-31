@@ -49,6 +49,13 @@ uploads/media; AC-22 добавляет [полный backup/maintenance](../../
 
 ## Проверка
 
+Скачанную на ПК копию проверяет отдельный `deploy/bin/restore-downloaded-backup.sh`
+по [runbook](../../../deploy/RUNBOOK.md#проверка-скачанного-на-пк-restic-repository).
+Сначала сверить SHA-256 и staging hashes, затем sudo в терминале оператора.
+Repository всегда локальный из uploaded tar; пароль берётся из существующей
+защищённой конфигурации и не передаётся агенту. Без source manifest и roots новых
+данных успешный legacy drill не объявлять полной приёмкой backup AC-22.
+
 AC-23: [каталожная копия и миграционная репетиция](../../catalog-migration.md).
 export-catalog-rehearsal.sh под host lock читает только products/images/XML из
 текущего backend, не останавливая production. Это не полный backup. CLI миграции

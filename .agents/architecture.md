@@ -229,6 +229,9 @@ Restore drill поднимает изолированные Mongo/app в interna
 проверяет hashes/indexes/files/references и catalog reader. Конфигурация/секреты требуют
 отдельного источника восстановления. systemd проверяет disk/TLS/backup age и health;
 GitHub monitor — опциональный внешний health/TLS check с переходом к failure.
+Для скачанного restic tar есть отдельный `restore-downloaded-backup.sh`: проверка
+извлечённого offline repository, новый Mongo/app и HTTP/hash drill; source manifest
+обязателен для заявления исходной полноты AC-22, legacy копии имеют явные ограничения.
 
 ## Карта влияния изменений
 
