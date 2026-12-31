@@ -119,6 +119,13 @@ release rollback не переключает ERP. См. [deploy-recovery](../dep
 
 ## Query после B-08
 
+AC-23: [initial migration/rehearsal](../../catalog-migration.md) требует явный план
+категорий/фото и isolated loopback ac23_* БД. Не угадывать mapping 18 категорий или
+тип цены; сохранить оба фото реального образца и legacy weight с явной единицей.
+Журнал хранит исходные карточки/asset IDs для retry. CATALOG_READER_MODE=persistent
+переключает public и новые orders вместе, требует complete migration; default legacy.
+Наличие CLI/tests не подтверждает реальную репетицию или production cutover.
+
 Catalog/search валидируют scalar query до БД; repeated categories — ограниченный
 список, остальные повторы дают 400. Лимиты и пустые страницы:
 [контракт query](../../query-contract.md). Сортировка всегда содержит externalId

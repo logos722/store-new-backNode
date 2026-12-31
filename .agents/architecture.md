@@ -122,6 +122,14 @@ backup/cleanup под maintenance останавливают его и полу�
 сверяет хеши, индексы и ссылки. Offline retention сохраняет active/previous, jobs и
 draft/published assets. Выпуск image/timer/внешняя production копия не подтверждены.
 
+[AC-23](catalog-migration.md): offline initial migration обновляет legacy products
+на месте по явному category/media плану, сохраняет ID/URL/поля и публикует существующие
+товары. Durable журнал обеспечивает retry, initial ERP выбирается после полной сверки.
+CLI принимает только отдельную loopback ac23_* БД. Runtime CATALOG_READER_MODE
+по умолчанию legacy; explicit persistent требует completed migration и одновременно
+переключает public handlers и новые orders. Реальная каталожная репетиция и restore
+выполнены; production cutover не запускался. Результаты/порядок/откат — в AC-23.
+
 `rebuild-search-fields.js` обходит текущие товары cursor/bulkWrite партиями 1000;
 это изменяющая БД миграция, не диагностика. Перед запуском нужна конкретная среда
 и процедура восстановления. `deploy/bin/import.sh` делает off-site backup,

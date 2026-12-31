@@ -40,8 +40,9 @@ AC-04 реализует [production references adapter](catalog-references.md),
 разрешают только assets владельца из published gallery, сохраняя порядок и alt.
 После AC-09,
 AC-17…20/23 и проверки mapping заменить default composition **одновременно для
-всех handlers и order**, отдельным согласованным релизом. Текущий код не содержит
-автоматического переключателя и не может включить новый контракт случайно. Fixture adapter
+всех handlers и order**, отдельным согласованным релизом. AC-23 добавляет явную
+настройку CATALOG_READER_MODE (default legacy); persistent требует completed migration
+и не включается автоматически по наличию state. См. [миграцию](catalog-migration.md). Fixture adapter
 в тестах не является готовым справочником и не переносится в production.
 Без registry/state/activeImportId/catalogVersion persistent pin завершается
 CATALOG_UNAVAILABLE, без fallback на legacy цену.

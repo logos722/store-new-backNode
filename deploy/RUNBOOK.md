@@ -5,6 +5,9 @@ AC-06 добавляет закрытый multipart `/api/admin/imports`: [на�
 явной настройки приватного root и utility. AC-21 поставляет 7z, persistent mounts
 и отдельные Nginx limits: [поставка и проверка](../.agents/upload-infrastructure.md).
 AC-22 добавляет [backup/restore, host flock и offline cleanup](../.agents/catalog-maintenance.md).
+AC-23 добавляет [offline миграцию и репетицию на копии](../.agents/catalog-migration.md),
+read-only экспорт каталога и явный CATALOG_READER_MODE (default legacy). Production
+cutover требует отдельного запроса и подтверждённого внешнего restore AC-22.
 Датированный production-снимок после AC-21 не подтверждает выпуск этого кода.
 Не направлять upload в public/images и не включать production импорт только настройкой env.
 
