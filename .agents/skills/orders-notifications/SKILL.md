@@ -12,8 +12,11 @@ description: Изменять создание заказа, его DTO и мо�
 ## Текущие существенные условия
 
 - Контракт v2: [orders-contract.md](../../orders-contract.md). Вход items id/quantity,
-  Product определяет snapshot и total. Недостаточный/неизвестный stock допускается
-  как заявка с явным статусом, неизвестный товар — 422. Резервирования/оплаты нет.
+  общий catalog reader определяет snapshot и total одним pin на новый заказ.
+  Default пока legacy; persistent требует published + валидный pinned ERP и
+  canPurchase. Draft/unknown, ERP missing и invalid ERP дают 422 без частичной
+  записи. Stock=0/превышение допускаются как on_request без обрезания quantity;
+  unknown stock сохраняется для legacy/истории. Резервирования/оплаты нет.
 - Обязателен UUID v4 Idempotency-Key: partial unique index, fingerprint и pending
   notification сохраняются с заказом. Replay — 201, другой payload — 409.
 - Lookup по заголовку ключа без контактов. 404 после timeout не разрешает новый ключ.
@@ -51,6 +54,11 @@ description: Изменять создание заказа, его DTO и мо�
 несогласованной суммы, отказа БД/Excel/SMTP и корректного 201 с notification status.
 Конкуренцию/unique index/restart проверяй на изолированной Mongo, не только mock.
 Реальные заказы и письма менеджеру не являются тестовыми fixtures.
+AC-19: test/order-catalog.integration.test.cjs с MONGOD_BINARY проверяет HTTP
+старой корзины, pinned switch, requested quantity, concurrency/lost response,
+lookup/replay и delayed retry/Excel с production adapters. Проверяй replay и доставку
+при недоступном каталоге без потери сохранённого снимка. SMTP только mock;
+подробная граница frontend и общего cutover — в orders-contract.md.
 
 Для B-05: пять автоматических попыток на цикл, затем failed. Операторский CLI
 scripts/order-notifications.cjs показывает counts/stale без контактов и атомарно

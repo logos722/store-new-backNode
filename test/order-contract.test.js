@@ -35,6 +35,16 @@ test('bounded DTO rejects malformed nested input before IO; canonical payload ex
   assert.throws(() => snapshot(normalized.items, []), /UNKNOWN_PRODUCT/);
   assert.throws(() => snapshot(normalized.items, [{ ...product, price: NaN }]), /INVALID_PRODUCT_PRICE/);
 });
+test('catalog purchase denial takes precedence over usable legacy price and stock', () => {
+  const items = parseRequest(payload()).items;
+  assert.throws(() => snapshot(items, [{ ...product, quantity: 100, canPurchase: false }]),
+    { status: 422, code: 'PRODUCT_UNAVAILABLE' });
+  assert.throws(() => snapshot(items, [{ ...product, canPurchase: false, reason: 'ERP_MISSING' }]),
+    { status: 422, code: 'PRODUCT_UNAVAILABLE' });
+  assert.throws(() => snapshot(items, [{ ...product, canPurchase: false, reason: 'INVALID_ERP_DATA' }]),
+    { status: 422, code: 'INVALID_PRODUCT_PRICE' });
+  assert.equal(snapshot(items, [{ ...product, canPurchase: true }]).items[0].availability, 'on_request');
+});
 test('concurrent fixture, response loss, replay before product lookup, conflict and DB failure', async t => {
   t.mock.method(Order, 'createIndexes', async () => {});
   const store = new Map();

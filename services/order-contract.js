@@ -41,6 +41,7 @@ function snapshot(items, products) {
     if (!p) throw new HttpError(422, 'UNKNOWN_PRODUCT');
     if (p.reason === 'ERP_MISSING') throw new HttpError(422, 'PRODUCT_UNAVAILABLE');
     if (p.reason === 'INVALID_ERP_DATA') throw new HttpError(422, 'INVALID_PRODUCT_PRICE');
+    if (p.canPurchase === false) throw new HttpError(422, 'PRODUCT_UNAVAILABLE');
     if (!Number.isFinite(p.price) || p.price < 0 || p.price > 1_000_000_000 ||
       (p.currency && !['RUB', 'RUR', 'руб', 'руб.', '643'].includes(p.currency)))
       throw new HttpError(422, 'INVALID_PRODUCT_PRICE');
