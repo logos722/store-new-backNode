@@ -94,7 +94,7 @@ test('AC-19: orders with the persistent catalog, real adapters and isolated Mong
   });
   await ProductErp.collection.insertMany([
     row('first', 'a', 10.075, 0), row('first', 'b', 20, 2),
-    row('first', 'draft', 1, 100), row('first', 'invalid', null, 2),
+    row('first', 'draft', 1, 100), row('first', 'invalid', -1, 2),
     row('second', 'a', 100, 100), row('second', 'b', 200, 200),
   ]);
   const persistent = catalog.createCatalogReader({mode: 'persistent'});

@@ -153,7 +153,8 @@ function persistentReader(model, state, references, publication) {
       price: {$cond: ['$canPurchase', '$erp.price', null]},
       quantity: {$cond: ['$canPurchase', '$erp.quantity', null]},
       reason: {$cond: ['$canPurchase', null,
-        {$cond: [{$eq: [{$type: '$erp'}, 'missing']}, 'ERP_MISSING', 'INVALID_ERP_DATA']}]},
+        {$cond: [{$eq: [{$type: '$erp'}, 'missing']}, 'ERP_MISSING',
+          {$cond: [{$eq: [{$type: '$erp.price'}, 'null']}, 'PRICE_MISSING', 'INVALID_ERP_DATA']}]}]},
       name: '$published.content.name',
     }},
   ];

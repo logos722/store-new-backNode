@@ -11,6 +11,7 @@ const limits = {files: 10000, extractedBytes: 300 * 1024 ** 2};
 const entry = (name, size = 8, extra = '') =>
   `Path = ${name}\nSize = ${size}\nAttributes = A -rw-r--r--\nEncrypted = -\n${extra}`;
 const minimal = entry('import.xml') + '\n' + entry('offers.xml');
+const wrapped = minimal.replaceAll('Path = ', 'Path = 1cbitrix/');
 
 test('import configuration requires private absolute paths and bounded integer budgets', () => {
   assert.throws(() => importLimits({}), {code: 'IMPORT_CONFIGURATION'});
@@ -22,6 +23,31 @@ test('import configuration requires private absolute paths and bounded integer b
   for (const value of ['0', '-1', 'NaN', '1e3', '5000000000', '1.5', '']) {
     assert.throws(() => importLimits({...env, IMPORT_MAX_FILES: value}), {code: 'IMPORT_CONFIGURATION'});
   }
+});
+
+test('manifest selects exactly one XML root, including an implicit 1cbitrix directory', () => {
+  assert.equal(archiveManifest(minimal, limits).root, '');
+  const manifest = archiveManifest(wrapped, limits);
+  assert.equal(manifest.root, '1cbitrix');
+  assert.ok(manifest.entries.some(item => item.name === '1cbitrix' && item.directory));
+  const directory = 'Path = 1cbitrix\nSize = 0\nAttributes = D drwxr-xr-x\n\n';
+  assert.equal(archiveManifest(directory + wrapped, limits).root, '1cbitrix');
+  for (const listing of [minimal + '\n' + wrapped,
+    entry('import.xml') + '\n' + entry('1cbitrix/offers.xml'),
+    wrapped + '\n' + entry('import_files/old.jpg')]) {
+    assert.throws(() => archiveManifest(listing, limits), {code: 'IMPORT_AMBIGUOUS_ROOT'});
+  }
+  for (const name of ['1cbitrix/../import.xml', '1cbitrix/other/import.xml',
+    'other/1cbitrix/import.xml', '1cbitrix/1cbitrix/import.xml', '1cbitrix/import_files/../x']) {
+    assert.throws(() => safeArchivePath(name), undefined, name);
+  }
+  assert.throws(() => archiveManifest(entry('1cbitrix'), limits), {code: 'IMPORT_UNSAFE_ENTRY'});
+  assert.throws(() => archiveManifest(entry('1cbitrix/import.xml'), limits), {code: 'IMPORT_XML_REQUIRED'});
+  assert.throws(() => archiveManifest(wrapped + '\n' + entry('1cbitrix/import.xml'), limits),
+    {code: 'IMPORT_DUPLICATE_PATH'});
+  assert.throws(() => archiveManifest(wrapped + '\n' + entry('1cbitrix/import_files/link', 1,
+    'Symbolic Link = ../../escape\n'), limits), {code: 'IMPORT_UNSAFE_ENTRY'});
+  assert.throws(() => archiveManifest(wrapped, {...limits, files: 2}), {code: 'IMPORT_LIMIT_EXCEEDED'});
 });
 
 test('manifest accepts required XML without photos and rejects unsafe/ambiguous member metadata', () => {

@@ -152,7 +152,7 @@ async function runImportOnce({limits, priceTypeId, signal = new AbortController(
       const codes = ['IMPORT_CONFIGURATION', 'IMPORT_INPUT_INVALID', 'IMPORT_CHECKSUM_MISMATCH',
         'IMPORT_LIMIT_EXCEEDED', 'IMPORT_DISK_FULL', 'IMPORT_ARCHIVER_UNAVAILABLE', 'IMPORT_INVALID',
         'IMPORT_XML_REQUIRED', 'IMPORT_UNSAFE_PATH', 'IMPORT_UNSAFE_ENTRY', 'IMPORT_DUPLICATE_PATH',
-        'IMPORT_UNEXPECTED_FILE', 'IMPORT_TIMEOUT', 'IMPORT_PREPARATION_FAILED'];
+        'IMPORT_UNEXPECTED_FILE', 'IMPORT_AMBIGUOUS_ROOT', 'IMPORT_TIMEOUT', 'IMPORT_PREPARATION_FAILED'];
       await finishJob(job, owner, 'failed', {}, codes.includes(error.code) ? error.code : 'IMPORT_PREPARATION_FAILED');
     } else if (job && controller.signal.reason?.code === 'IMPORT_TIMEOUT') {
       await finishJob(job, owner, 'failed', {}, 'IMPORT_TIMEOUT');

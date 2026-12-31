@@ -46,8 +46,13 @@ async function checkFrontend(t, root, base, {
     assert.equal(useCartStore.getState().items[0].price, price);
     assert.equal(useCartStore.getState().items[0].availability, availability);
     await refresh.prepareNewCartOrder(request);
-    const sitemap = await load('src/app/sitemap.ts').default();
-    const paths = sitemap.map(item => new URL(item.url).pathname);
+    const sitemap = await load('src/app/sitemap.xml/route.ts').GET();
+    assert.equal(sitemap.status, 200);
+    assert.equal(sitemap.headers.get('cache-control'), 'no-store');
+    assert.match(sitemap.headers.get('content-type'), /application\/xml/);
+    const {parseStringPromise} = require('xml2js');
+    const xml = await parseStringPromise(await sitemap.text());
+    const paths = xml.urlset.url.map(item => new URL(item.loc[0]).pathname);
     assert.ok(paths.includes('/catalog/PVC'));
     assert.ok(paths.includes(`/product/${encodeURIComponent(slug)}`));
     assert.ok(paths.includes(`/product/${encodeURIComponent(otherSlug)}`));

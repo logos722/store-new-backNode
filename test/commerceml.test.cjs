@@ -52,12 +52,8 @@ const invalidCases = [
   ['duplicate offer', catalog, offers.replace('</Предложения>', offerNode + '</Предложения>'), 'DUPLICATE_ID', 'offers.xml', 2],
   ['unmatched offer', catalog, offers.replace('sku-1', 'orphan'), 'UNMATCHED_OFFER', 'offers.xml', 1],
   ['missing offer', catalog, offers.replace(offerNode, ''), 'MISSING_OFFER', 'import.xml', 1],
-  ['missing price', catalog, offers.replace(priceNode, ''), 'PRICE_NOT_FOUND', 'offers.xml', 1],
   ['wrong price type', catalog, offers.replace('retail', 'other'), 'PRICE_NOT_FOUND', 'offers.xml', 1],
   ['missing price type', catalog, remove(offers, 'ИдТипаЦены'), 'MISSING_FIELD', 'offers.xml', 1],
-  ['missing price amount', catalog, remove(offers, 'ЦенаЗаЕдиницу'), 'MISSING_FIELD', 'offers.xml', 1],
-  ['missing quantity', catalog, remove(offers, 'Количество'), 'MISSING_FIELD', 'offers.xml', 1],
-  ['empty quantity', catalog, offers.replace('2.125', ''), 'MISSING_FIELD', 'offers.xml', 1],
   ['missing currency', catalog, remove(offers, 'Валюта'), 'MISSING_FIELD', 'offers.xml', 1],
   ['foreign currency', catalog, offers.replace('RUB', 'USD'), 'UNSUPPORTED_CURRENCY', 'offers.xml', 1],
   ['partial catalog', catalog.replace('="false"', '="true"'), offers, 'FULL_EXPORT_REQUIRED', 'import.xml'],
@@ -95,8 +91,61 @@ test('numbers reject prefixes, negative values, NaN, infinity, exponent and pric
     assert.equal(report.valid, false, value);
     assert.ok(report.issues.some(issue => issue.code === 'INVALID_NUMBER'), value);
   }
-  const negativeStock = await parseCommerceMl(catalog, offers.replace('2.125', '-0.1'), options);
-  assert.equal(negativeStock.valid, false);
+});
+
+test('absent/empty and negative quantity normalize to zero with located warnings', async () => {
+  for (const [xml, code] of [
+    [remove(offers, 'Количество'), 'QUANTITY_MISSING'],
+    [offers.replace('2.125', ''), 'QUANTITY_MISSING'],
+    [offers.replace('2.125', '   '), 'QUANTITY_MISSING'],
+    [offers.replace('2.125', '-0.1'), 'QUANTITY_NEGATIVE'],
+    [offers.replace('2.125', '-5,25'), 'QUANTITY_NEGATIVE'],
+  ]) {
+    const report = await parseCommerceMl(catalog, xml, options);
+    assert.equal(report.valid, true, JSON.stringify(report.issues));
+    assert.equal(report.rows[0].quantity, 0);
+    const warning = report.issues.find(issue => issue.code === code);
+    assert.equal(warning.severity, 'warning');
+    assert.equal(warning.externalId, 'sku-1');
+    assert.equal(warning.file, 'offers.xml');
+    assert.equal(warning.index, 1);
+    assert.equal(warning.field, 'Количество');
+  }
+  for (const value of ['0', '-0', '2.5']) {
+    const report = await parseCommerceMl(catalog, offers.replace('2.125', value), options);
+    assert.equal(report.valid, true);
+    assert.equal(report.rows[0].quantity, value === '2.5' ? 2.5 : 0);
+    assert.ok(!report.issues.some(issue => issue.code.startsWith('QUANTITY_')));
+  }
+  for (const value of ['NaN', 'Infinity', '-Infinity', '- 1', '--1', '-1e2', '1e2', '1abc']) {
+    const report = await parseCommerceMl(catalog, offers.replace('2.125', value), options);
+    assert.equal(report.valid, false, value);
+    assert.ok(report.issues.some(issue => issue.code === 'INVALID_NUMBER'));
+    assert.deepEqual(report.rows, []);
+  }
+});
+
+test('missing price is explicit null and a warning; zero is still a valid actual price', async () => {
+  for (const xml of [remove(offers, 'Цены'), offers.replace(priceNode, ''),
+    remove(offers, 'ЦенаЗаЕдиницу'), offers.replace('12.50', ''),
+    remove(remove(offers, 'ЦенаЗаЕдиницу'), 'Валюта')]) {
+    const report = await parseCommerceMl(catalog, xml, options);
+    assert.equal(report.valid, true, JSON.stringify(report.issues));
+    assert.equal(report.rows[0].price, null);
+    assert.equal(report.rows[0].quantity, 2.125);
+    const warning = report.issues.find(issue => issue.code === 'PRICE_MISSING');
+    assert.equal(warning.severity, 'warning');
+    assert.equal(warning.externalId, 'sku-1');
+    assert.equal(warning.file, 'offers.xml');
+    assert.equal(warning.index, 1);
+  }
+  const zero = await parseCommerceMl(catalog, offers.replace('12.50', '0'), options);
+  assert.equal(zero.rows[0].price, 0);
+  assert.ok(!zero.issues.some(issue => issue.code === 'PRICE_MISSING'));
+  for (const xml of [offers.replace('</Количество>', '</Количество><Количество>-1</Количество>'),
+    remove(offers, 'ЦенаЗаЕдиницу').replace('RUB', 'USD')]) {
+    assert.equal((await parseCommerceMl(catalog, xml, options)).valid, false);
+  }
 });
 
 test('price type must be explicitly configured even for one price', async () => {

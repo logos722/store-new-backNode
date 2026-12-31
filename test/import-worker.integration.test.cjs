@@ -163,6 +163,8 @@ test('durable import lifecycle on isolated standalone Mongo', {
       ['invalid', {prepare: async () => ({products: 0, errorCount: 1, warningCount: 0,
         rows: [], issues: [{severity: 'error', code: 'MISSING_PRICE'}]})}, 'IMPORT_INVALID'],
       ['input', {prepare: async () => {throw Object.assign(new Error('/private/data'), {code: 'ENOENT'});}}, 'IMPORT_PREPARATION_FAILED'],
+      ['mixed-root', {prepare: async () => {throw Object.assign(new Error('/private/data'),
+        {code: 'IMPORT_AMBIGUOUS_ROOT'});}}, 'IMPORT_AMBIGUOUS_ROOT'],
       ['timeout', {limits: {timeoutMs: 10}, prepare: async (_job, {signal}) => {
         await new Promise(resolve => signal.addEventListener('abort', resolve, {once: true})); signal.throwIfAborted();
       }}, 'IMPORT_TIMEOUT'],

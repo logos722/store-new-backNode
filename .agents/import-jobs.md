@@ -96,7 +96,9 @@ Expired validating продолжает тот же job с новым owner; ser
 закрепляется при первой попытке. После пяти попыток следующая recovery завершает
 job failed/IMPORT_ATTEMPTS_EXHAUSTED. Новые uploads не вытесняют старые.
 Архив заново проверяется SHA-256 и распаковывается общим безопасным extractor
-в `prepare-<random>/extracted` под job directory. Существующий extracted не считается
+в `prepare-<random>/extracted` под job directory. Extractor возвращает проверенный
+root (`""` или `"1cbitrix"`); worker читает оба XML только из этого root, без chdir
+процесса и без рекурсивного поиска. Существующий extracted не считается
 доказательством целостности. После повторной сверки checksum два XML разбирает
 отдельный worker thread с heap limit 512 МиБ; основной event loop обслуживает
 HTTP/heartbeat. Полный timeout подготовки — IMPORT_TIMEOUT_MS, включая IO/parse.

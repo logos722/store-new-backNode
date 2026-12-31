@@ -62,10 +62,12 @@ async function preparedRows(job) {
     throw importError('IMPORT_INVALID', 422);
   }
   for (const row of rows) {
+    const validPrice = row.price === null ||
+      (typeof row.price === 'number' && Number.isFinite(row.price) && row.price >= 0 && row.price <= 1e9);
+    const validQuantity = typeof row.quantity === 'number' && Number.isFinite(row.quantity) && row.quantity >= 0;
     if (typeof row.externalId !== 'string' || !row.externalId.trim() || row.externalId.length > 200 ||
         typeof row.sourceName !== 'string' || !row.sourceName.trim() || row.sourceName.length > 300 ||
-        row.priceTypeId !== job.priceTypeId || row.price > 1e9 ||
-        !['price', 'quantity'].every(key => typeof row[key] === 'number' && Number.isFinite(row[key]) && row[key] >= 0) ||
+        row.priceTypeId !== job.priceTypeId || !validPrice || !validQuantity ||
         !['unit', 'unitCode'].every(key => typeof row[key] === 'string' && row[key].trim()) ||
         !['article', 'groupId'].every(key => row[key] == null || typeof row[key] === 'string')) {
       throw importError('IMPORT_INVALID', 422);

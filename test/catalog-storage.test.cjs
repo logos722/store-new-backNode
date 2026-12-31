@@ -31,12 +31,16 @@ test('draft rejects ownership changes and invalid scalar inputs before Mongo', a
     {code: 'INVALID_REVISION'});
 });
 
-test('ERP model preserves zero and rejects missing/non-finite required numbers', async () => {
+test('ERP model preserves zero/explicit null price and rejects missing/non-finite numbers', async () => {
   const row = {importId: 'i', externalId: 'e', sourceName: 'Product', price: 0,
     quantity: 0, priceTypeId: 'retail', currency: 'RUB', unit: 'шт', unitCode: '796'};
   await new ProductErp(row).validate();
-  for (const price of [undefined, null, NaN, Infinity, -1]) {
+  await new ProductErp({...row, price: null}).validate();
+  for (const price of [undefined, NaN, Infinity, -1]) {
     await assert.rejects(new ProductErp({...row, price}).validate());
+  }
+  for (const quantity of [undefined, null, NaN, Infinity, -1]) {
+    await assert.rejects(new ProductErp({...row, quantity}).validate());
   }
   assert.throws(() => new ProductErp({...row, draft: {name: 'bad'}}), /strict mode/);
 });

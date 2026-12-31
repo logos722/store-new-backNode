@@ -7,7 +7,7 @@ const {execFileSync} = require('node:child_process');
 const {randomUUID, createHash} = require('node:crypto');
 const {prepareImport} = require('../services/import-preparation');
 
-test('preparation verifies archive and re-extracts into isolated scratch on each attempt', {
+for (const layout of ['', '1cbitrix']) test(`preparation verifies ${layout || 'flat'} archive and re-extracts into isolated scratch on each attempt`, {
   skip: !process.env.TEST_7Z_PATH,
 }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ac07-prepare-'));
@@ -20,8 +20,13 @@ test('preparation verifies archive and re-extracts into isolated scratch on each
   const directory = path.join(root, id);
   await fs.mkdir(directory);
   const archive = path.join(directory, 'archive.7z');
-  execFileSync(process.env.TEST_7Z_PATH, ['a', '-t7z', archive, 'import.xml', 'offers.xml'], {
-    cwd: path.join(__dirname, 'fixtures/commerceml'), stdio: 'pipe', windowsHide: true,
+  const source = path.join(root, 'source');
+  await fs.mkdir(path.join(source, layout), {recursive: true});
+  for (const name of ['import.xml', 'offers.xml']) {
+    await fs.copyFile(path.join(__dirname, 'fixtures/commerceml', name), path.join(source, layout, name));
+  }
+  execFileSync(process.env.TEST_7Z_PATH, ['a', '-t7z', archive, layout || 'import.xml', ...(layout ? [] : ['offers.xml'])], {
+    cwd: source, stdio: 'pipe', windowsHide: true,
   });
   const checksum = createHash('sha256').update(await fs.readFile(archive)).digest('hex');
   const job = {storageKey: id, archiveChecksum: checksum};

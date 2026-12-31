@@ -182,7 +182,7 @@ function previewDto(card, erp, registry) {
     unit: erp?.unit ?? null, unitCode: erp?.unitCode ?? null, groupId: erp?.groupId ?? null,
     inStock: canPurchase && stock > 0, canPurchase,
     availability: canPurchase ? (stock > 0 ? 'available' : 'on_request') : 'unavailable',
-    reason: canPurchase ? null : erp ? 'INVALID_ERP_DATA' : 'ERP_MISSING',
+    reason: canPurchase ? null : !erp ? 'ERP_MISSING' : erp.price === null ? 'PRICE_MISSING' : 'INVALID_ERP_DATA',
     category: category?.name ?? '', categoryId: content.categoryId,
     categoryPath: context.paths.get(content.categoryId) ?? [],
     image: gallery[0]?.url ?? null, gallery, attributes, characteristics,

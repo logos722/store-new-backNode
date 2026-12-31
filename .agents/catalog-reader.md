@@ -85,6 +85,11 @@ Public DTO и правила доступности — [public v1](contracts/ad
 Только published, externalId раньше slug. ERP-missing сохраняет ID/URL и counts,
 имеет price/stock=null, canPurchase=false, ERP_MISSING. Некорректные обязательные
 ERP-поля дают INVALID_ERP_DATA и диагностический лог без данных пользователя.
+Явный ERP price=null после принятого импорта — PRICE_MISSING без error-лога:
+карточка/URL/counts сохраняются, price/stock=null, canPurchase=false. В preview
+то же правило, а admin ERP detail сохраняет нормализованный quantity. Missing
+price не подменяется последней известной ценой; следующий импорт восстанавливает
+доступность без изменения published. С новым заказом — 422 PRODUCT_UNAVAILABLE.
 Нулевая настоящая цена допускается по текущей order policy; stock0 — on_request.
 Price округляется существующей money-функцией заказа. Price filters исключают null,
 price sort ставит null последними в обоих направлениях. Search нормализует
