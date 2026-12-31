@@ -80,6 +80,10 @@ const catalogStateSchema = new mongoose.Schema({
   activeJobId: {type: String, default: null},
   catalogVersion: {type: String, required: true},
   switchedAt: {type: Date, default: null},
+  invalidation: {type: String, enum: ['pending', 'complete']},
+  applyFence: {type: Number},
+  applyOwner: {type: String},
+  applyUntil: {type: Date},
 }, storageOptions);
 
 const importJobSchema = new mongoose.Schema({
@@ -121,6 +125,8 @@ const importJobSchema = new mongoose.Schema({
   result: {type: new mongoose.Schema({
     activeImportId: {type: String, required: true},
     appliedAt: {type: Date, required: true},
+    catalogVersion: {type: String},
+    invalidation: {type: String, enum: ['pending', 'complete']},
   }, schemaOptions), default: null},
 }, storageOptions);
 importJobSchema.index({state: 1, leaseUntil: 1});
@@ -132,6 +138,7 @@ const importLeaseSchema = new mongoose.Schema({
   _id: {type: String, enum: ['import-worker'], required: true},
   owner: {type: String, default: null},
   until: {type: Date, default: null},
+  fence: {type: Number, default: 0},
 }, storageOptions);
 
 // One namespace for IDs and slugs, including reservations after interrupted creation.

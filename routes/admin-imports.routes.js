@@ -3,6 +3,7 @@ const {uploadImport} = require('../services/import-upload');
 const {adminError} = require('../utils/admin-http');
 const {getImport, listImports, cancelImport} = require('../services/import-jobs');
 const {getImportReport, reviewImport, recalculateImport} = require('../services/import-report');
+const {applyImport} = require('../services/import-apply');
 
 const router = express.Router();
 router.post('/imports', async (req, res) => {
@@ -42,6 +43,11 @@ router.post('/imports/:id/cancel', express.json({limit: '4kb'}), jobHandler(asyn
 
 router.get('/imports/:id/report', jobHandler(async (req, res) =>
   res.json(await getImportReport(req.params.id, req.query, req.staff._id))));
+router.post('/imports/:id/apply', express.json({limit: '4kb'}), jobHandler(async (req, res) => {
+  if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid query');
+  const result = await applyImport(req.params.id, req.body, req.staff._id);
+  return res.status(result.status).json({contractVersion: 1, job: result.job});
+}));
 for (const [action, handler, status] of [['review', reviewImport, 200], ['recalculate', recalculateImport, 202]]) {
   router.post(`/imports/:id/${action}`, express.json({limit: '4kb'}), jobHandler(async (req, res) => {
     if (Object.keys(req.query).length) return adminError(res, 400, 'INVALID_QUERY', 'Invalid query');

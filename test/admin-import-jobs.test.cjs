@@ -42,12 +42,12 @@ test('import history/detail/cancel HTTP boundary validates, serializes and prote
   const headers = {origin: process.env.PUBLIC_URL, cookie: `gelion-staff=${token}`, 'x-csrf-token': csrf};
   for (const actor of [{}, {authorization: 'Bearer buyer-token'}]) {
     for (const url of ['', '/job-1', '/job-1/report']) assert.equal((await fetch(base + url, {headers: actor})).status, 401);
-    for (const action of ['cancel', 'review', 'recalculate']) {
+    for (const action of ['cancel', 'review', 'recalculate', 'apply']) {
       assert.equal((await fetch(base + '/job-1/' + action, {method: 'POST', headers: actor})).status, 401);
     }
   }
   assert.equal((await fetch(base + '/job-1/cancel', {method: 'POST', headers: {...headers, 'x-csrf-token': 'wrong'}})).status, 403);
-  for (const action of ['review', 'recalculate']) {
+  for (const action of ['review', 'recalculate', 'apply']) {
     assert.equal((await fetch(base + '/job-1/' + action, {method: 'POST', headers: {...headers, 'x-csrf-token': 'wrong'}})).status, 403);
     assert.equal((await fetch(base + '/job-1/' + action + '?unknown=1', {method: 'POST', headers})).status, 400);
     assert.equal((await fetch(base + '/job-1/' + action, {method: 'POST', headers: {...headers,

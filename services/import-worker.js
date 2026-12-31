@@ -16,9 +16,18 @@ async function acquireExecutor(owner, now, leaseMs) {
     await ImportLease.updateOne({_id: 'import-worker'}, {$setOnInsert: {owner: null, until: null}},
       {...writeOptions, upsert: true});
   } catch (error) { if (error.code !== 11000) throw error; }
-  return ImportLease.findOneAndUpdate({
+  const executor = await ImportLease.findOneAndUpdate({
     _id: 'import-worker', $or: [{until: null}, {until: {$lte: now}}],
-  }, {$set: {owner, until: new Date(now.getTime() + leaseMs)}}, {...writeOptions, returnDocument: 'after'}).lean();
+  }, {$set: {owner, until: new Date(now.getTime() + leaseMs)}, $inc: {fence: 1}},
+  {...writeOptions, returnDocument: 'after'}).lean();
+  if (!executor) return null;
+  // Fence the switch document before recovery as well as before new work. A late
+  // request from an expired owner cannot commit after recovery marks it failed.
+  await CatalogState.updateOne({_id: 'catalog', schemaVersion: 2,
+    $or: [{applyFence: null}, {applyFence: {$lt: executor.fence}}]}, {
+    $set: {applyFence: executor.fence, applyOwner: owner, applyUntil: executor.until},
+  }, writeOptions);
+  return executor;
 }
 
 async function claimJob(owner, now, leaseMs) {
@@ -51,6 +60,17 @@ async function finishJob(job, owner, state, fields = {}, code = null) {
       errorCode: state === 'failed' ? code : null},
     $inc: {revision: 1}, $push: {history: historyEntry(state, now, code)},
   }, writeOptions);
+}
+
+async function recoverApplyingJob(job, owner) {
+  const state = await CatalogState.findOne({_id: 'catalog', schemaVersion: 2}).lean();
+  if (state?.activeJobId === job._id && state.activeImportId && state.switchedAt) {
+    return finishJob(job, owner, 'applied', {result: {
+      activeImportId: state.activeImportId, appliedAt: state.switchedAt,
+      catalogVersion: state.catalogVersion, invalidation: state.invalidation || 'pending',
+    }});
+  }
+  return finishJob(job, owner, 'failed', {}, 'IMPORT_APPLY_INTERRUPTED');
 }
 
 async function runImportOnce({limits, priceTypeId, signal = new AbortController().signal,
@@ -97,13 +117,8 @@ async function runImportOnce({limits, priceTypeId, signal = new AbortController(
     }, Math.max(10, Math.floor(leaseMs / 3)));
     heartbeat.unref();
     if (job.state === 'applying') {
-      const state = await CatalogState.findOne({_id: 'catalog', schemaVersion: 2}).lean();
       controller.signal.throwIfAborted();
-      if (state?.activeJobId === job._id && state.activeImportId && state.switchedAt) {
-        await finishJob(job, owner, 'applied', {result: {activeImportId: state.activeImportId, appliedAt: state.switchedAt}});
-      } else {
-        await finishJob(job, owner, 'failed', {}, 'IMPORT_APPLY_INTERRUPTED');
-      }
+      await recoverApplyingJob(job, owner);
     } else if (job.attempts > MAX_ATTEMPTS) {
       await finishJob(job, owner, 'failed', {}, 'IMPORT_ATTEMPTS_EXHAUSTED');
     } else {
@@ -181,4 +196,5 @@ function startImportWorker({env = process.env, run = runImportOnce} = {}) {
   };
 }
 
-module.exports = {runImportOnce, startImportWorker, LEASE_MS, MAX_ATTEMPTS};
+module.exports = {runImportOnce, startImportWorker, LEASE_MS, MAX_ATTEMPTS,
+  acquireExecutor, finishJob, recoverApplyingJob};
