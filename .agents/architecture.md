@@ -95,12 +95,8 @@ name_search/fullName_search. `normalizeRu` обрезает пробелы, пр
 AC-05: `seed-from-xml.js` читает data/import.xml и offers.xml целиком через общий
 `services/commerceml.js`: [строгая ERP-проверка и интерфейс для admin worker](commerceml.md).
 `--validate-only` требует явный priceTypeId, проверяет оба полных XML и связи offers,
-не загружает Mongo и не требует фото. `--replace-catalog` дополнительно строит legacy
-slug/поисковые поля, проверяет legacy документы и указанные image paths, затем
-создаёт staging collection, вставляет документы, создаёт schema indexes и выполняет
-rename с dropTarget. `insertMany` используется на native collection, Mongoose save
-middleware здесь не выполняется. Дубликаты externalId отклоняются, slug — нет.
-inStock по умолчанию true не эквивалентен quantity>0.
+не загружает Mongo и не требует фото. AC-22 полностью отключает `--replace-catalog`
+и старый host wrapper до IO; изменения ERP выполняются через staff job/review/apply.
 
 AC-06 добавляет [приватный upload 7z](import-uploads.md): оглавление и фактические
 квоты, cleanup до DB insert, checksum и uploaded job. AC-07 добавляет
@@ -115,6 +111,13 @@ recovery завершается до следующего применения; 
 [AC-21](upload-infrastructure.md) поставляет utility/mounts/Nginx и preflight.
 До настройки upload закрыт 503; production writers ждут backup AC-22,
 worker по умолчанию выключен.
+
+[AC-22](catalog-maintenance.md): backend удерживает shared host flock весь lifetime;
+backup/cleanup под maintenance останавливают его и получают exclusive lock, включая
+завершение pinned readers. Backup замораживает Mongo writes через fsyncLock,
+сохраняет всю БД и images/xml/uploads/media с manifest; drill запускает isolated app,
+сверяет хеши, индексы и ссылки. Offline retention сохраняет active/previous, jobs и
+draft/published assets. Выпуск image/timer/внешняя production копия не подтверждены.
 
 `rebuild-search-fields.js` обходит текущие товары cursor/bulkWrite партиями 1000;
 это изменяющая БД миграция, не диагностика. Перед запуском нужна конкретная среда
@@ -197,10 +200,11 @@ checks AC-21. Push master публикует GHCR digest и
 проверяет health/categories и откатывает image env при неуспехе. Изменение кода
 не означает деплой; отдельная инфраструктура копируется на VPS по runbook.
 
-Backup: maintenance + stop backend → mongodump + images/xml + images.env → start
-backend → encrypted restic, retention/check. Общий lock согласует backup/import/deploy.
-Restore drill поднимает изолированную Mongo без сети, восстанавливает и печатает
-counts; полнота и старт приложений пока не доказываются. Конфигурация/секреты требуют
+Backup: maintenance + stop backend + exclusive writer flock + Mongo fsyncLock →
+mongodump + images/xml/uploads/media + manifest + images.env → unlock/start backend →
+encrypted restic, retention/check. Общий lock согласует backup/cleanup/deploy.
+Restore drill поднимает изолированные Mongo/app в internal network без host ports,
+проверяет hashes/indexes/files/references и catalog reader. Конфигурация/секреты требуют
 отдельного источника восстановления. systemd проверяет disk/TLS/backup age и health;
 GitHub monitor — опциональный внешний health/TLS check с переходом к failure.
 

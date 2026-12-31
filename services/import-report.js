@@ -73,6 +73,7 @@ async function saveImportReport(prepared, {signal, shrinkWarningPercent = null})
     signal.throwIfAborted();
     await ImportReportItem.insertMany(items.slice(offset, offset + 100).map((item, index) => ({
       _id: `${reportVersion}:${offset + index}`, reportVersion, position: offset + index,
+      createdAt: new Date(),
       item, row: rows.get(item.externalId) ?? null,
     })), writeOptions);
   }

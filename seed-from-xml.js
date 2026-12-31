@@ -1,7 +1,7 @@
 const fs = require("fs/promises");
 const {parseXml, validateCommerceMl} = require("./services/commerceml");
 const normalizeRu = require("./utils/normalizeRu");
-const path = require("node:path");
+
 
 function generateSlug(text) {
   if (!text) return "";
@@ -93,10 +93,11 @@ function legacyProducts(catalogData, rows) {
 }
 
 async function run(args = process.argv.slice(2)) {
+  if (args.includes('--replace-catalog')) throw new Error('LEGACY_REPLACEMENT_DISABLED');
   const [mode, flag, selectedType, ...extra] = args;
-  if (!['--validate-only', '--replace-catalog'].includes(mode) || extra.length ||
+  if (mode !== '--validate-only' || extra.length ||
       (flag !== undefined && (flag !== '--price-type-id' || !selectedType))) {
-    throw new Error('Usage: seed-from-xml.js --validate-only|--replace-catalog [--price-type-id ID]; use deploy/bin/import.sh for backup first');
+    throw new Error('Usage: seed-from-xml.js --validate-only [--price-type-id ID]');
   }
   const priceTypeId = selectedType ?? process.env.COMMERCE_ML_PRICE_TYPE_ID;
   const catalogData = await parseXml(await fs.readFile('./data/import.xml', 'utf8'), 'import.xml');
@@ -109,39 +110,6 @@ async function run(args = process.argv.slice(2)) {
     return report;
   }
 
-  // Replacement remains a legacy maintenance operation, never an admin ERP apply.
-  const mongoose = require('mongoose');
-  const Product = require('./models/product.model');
-  const merged = legacyProducts(catalogData, report.rows);
-  const documents = [];
-  const imagesRoot = path.resolve('public/images');
-  for (const product of merged) {
-    if (product.image) {
-      const file = path.resolve(imagesRoot, product.image);
-      if (!file.startsWith(imagesRoot + path.sep)) throw new Error('Unsafe image path');
-      await fs.access(file);
-    }
-    const document = new Product(product);
-    await document.validate();
-    documents.push(document.toObject());
-  }
-  await mongoose.connect(process.env.MONGO_URI);
-  try {
-    const {assertLegacyReplacementAllowed} = require('./services/catalog-storage');
-    await assertLegacyReplacementAllowed(mongoose.connection.db);
-    const staging = mongoose.connection.db.collection('products_import_' + Date.now());
-    try {
-      await staging.insertMany(documents);
-      for (const [keys, options] of Product.schema.indexes()) await staging.createIndex(keys, options);
-      await staging.rename(Product.collection.collectionName, {dropTarget: true});
-    } catch (error) {
-      await staging.drop().catch(() => {});
-      throw error;
-    }
-    console.log('Inserted ' + merged.length + ' products with description and image');
-  } finally {
-    await mongoose.disconnect();
-  }
   return report;
 }
 
@@ -153,7 +121,7 @@ if (require.main === module) {
     // Avoid reflecting Mongo URIs, filesystem paths or raw XML from third-party errors.
     const code = error.code === 'ENOENT' ? 'FILE_NOT_FOUND' :
       error.field ? error.code + ' at ' + error.field :
-      error.message === 'IMPORT_INVALID' ? error.message : 'IMPORT_FAILED';
+      ['IMPORT_INVALID', 'LEGACY_REPLACEMENT_DISABLED'].includes(error.message) ? error.message : 'IMPORT_FAILED';
     console.error('Catalog import failed:', code);
     process.exitCode = 1;
   });

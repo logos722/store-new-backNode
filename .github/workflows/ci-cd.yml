@@ -24,6 +24,7 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run validate
       - run: bash deploy/test/deploy.sh
+      - run: bash deploy/test/maintenance.sh
       - run: sudo bash deploy/test/upload-storage.sh
       - name: Validate server configuration
         run: |
@@ -53,6 +54,8 @@ jobs:
           exit 1
       - name: Validate uploads through Nginx and persistent storage
         run: node deploy/checks/upload-infrastructure.mjs gelion-check
+      - name: Validate worker lock and complete catalog restore
+        run: node deploy/checks/catalog-maintenance.mjs gelion-check
   publish:
     needs: check
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
