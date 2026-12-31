@@ -1,6 +1,6 @@
 # Admin API: контракт v1
 
-**1.0, 2026-12-29, проект для AC-04…16/20/21.**
+**1.2, 2026-12-31, AC-04…16/20/21, неполные offers и layout 1cbitrix.**
 [Решения и границы MVP](../plans/admin-catalog.md),
 [public DTO/ошибки/свежесть](admin-catalog-public-v1.md).
 Endpoints ниже предлагаются к реализации зависимыми задачами. AC-10 реализует
@@ -133,7 +133,9 @@ GET `/products/:externalId`:
 }
 ```
 
-Draft-only: published=null. ERP missing: presence=missing, price/quantity=null;
+Draft-only: published=null. ERP present может иметь price=null (PRICE_MISSING);
+quantity остаётся нормализованным числом, отчёт показывает предупреждения.
+ERP missing: presence=missing, price/quantity=null;
 не возвращать старую цену как текущую. Исходные last-known поля можно добавить
 отдельным объектом с явным importId. Admin DTO не используется как public DTO.
 
@@ -228,6 +230,8 @@ POST `/imports`: multipart единственный `file` (.7z), 202
 Начальные бюджеты: 50 МиБ archive, 300 МиБ extracted, 10000 files; timeout,
 disk reserve и фактическую доступность 7z подтверждает AC-06/21. Links/traversal
 и неожиданные файлы отклоняются. import_files optional, два XML обязательны.
+Оба XML находятся либо в корне архива, либо внутри единственной `1cbitrix/`;
+import_files находится в том же root. Смешанные layout — IMPORT_AMBIGUOUS_ROOT.
 
 GET `/imports` — paginated list, sort createdAt desc,id asc; GET `/imports/:id` —
 `{contractVersion,job}`. ImportJob:

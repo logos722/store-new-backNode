@@ -5,6 +5,13 @@ description: Изменять backend каталога, товара, поиск
 
 # Каталог и импорт
 
+AC-24: [приёмка и checklist запуска](../../reports/ac24-acceptance.md).
+`test/catalog-acceptance.integration.test.cjs` при MONGOD_BINARY/TEST_7Z_PATH
+проверяет полный HTTP import/edit/publish/repeat и 3000 rows/три staff sessions.
+Опциональный AC24_BROWSER_FRONTEND_ROOT запускает собранный Next на одноразовой
+БД; завершать созданием напечатанного stopFile. Реальный XML и внешний restore
+остаются отдельными критериями, не заменять их synthetic fixture.
+
 Начни с соответствующего потока в [архитектуре](../../architecture.md).
 Связь: XML → Product → controllers → frontend. У schema, импорта и API разные
 обязанности; не изменяй один слой, предполагая автоматическую синхронизацию остальных.
@@ -84,11 +91,20 @@ offers.xml; public/images нужен только legacy replacement. Покро
 optional fields, duplicate IDs, missing/zero/ambiguous price, offers и partial export.
 XML Картинка не входит в ERP rows и не управляет gallery. Legacy replacement
 отключён AC-22, включая проверку schema/image paths этого CLI-пути.
+Решение 31.12.2026: отсутствующее/пустое или отрицательное количество → 0 с
+QUANTITY_MISSING/QUANTITY_NEGATIVE; отсутствующая цена → null с PRICE_MISSING.
+Не пропускай такую ERP row и не подставляй старую цену: published карточка остаётся,
+но canPurchase=false до появления цены. Явно переданные неверные price/type/currency
+и malformed quantity остаются errors. Storage/apply допускают только явный null
+price, quantity на этих границах уже finite >=0.
 
 AC-06: [приватный upload 7z, конфигурация и cleanup](../../import-uploads.md).
 POST `/api/admin/imports` подключён после staff/CSRF, до JSON parser; только один
 multipart file, без query. Используй общий import-archive для listing/extraction,
-не разрешай 7z самому создавать paths/links. Файлы/checksum/server actor сохраняются
+не разрешай 7z самому создавать paths/links. Допускаются XML в корне или в одной
+папке 1cbitrix; import_files optional внутри того же root. Смешанные roots запрещены.
+Не добавляй отдельный поиск XML в worker: используй root, возвращённый extractor.
+Файлы/checksum/server actor сохраняются
 до uploaded job; HTTP DTO без storage keys. При неоднозначном DB insert квитанция
 и файлы остаются для reconciliation, не удаляй их как обычную ошибку upload.
 TEST_7Z_PATH включает реальные fixtures. AC-07: [lifecycle worker](../../import-jobs.md),

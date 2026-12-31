@@ -16,6 +16,8 @@ description: Изменять создание заказа, его DTO и мо�
   Default пока legacy; persistent требует published + валидный pinned ERP и
   canPurchase. Draft/unknown, ERP missing и invalid ERP дают 422 без частичной
   записи. Stock=0/превышение допускаются как on_request без обрезания quantity;
+  PRICE_MISSING (явный ERP price=null) также запрещает новый заказ с 422
+  PRODUCT_UNAVAILABLE; replay сохранённого заказа остаётся до catalog lookup.
   unknown stock сохраняется для legacy/истории. Резервирования/оплаты нет.
 - Обязателен UUID v4 Idempotency-Key: partial unique index, fingerprint и pending
   notification сохраняются с заказом. Replay — 201, другой payload — 409.

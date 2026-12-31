@@ -25,7 +25,9 @@ function safeArchivePath(value) {
       /[. ]$/.test(part) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part))) {
     throw importError('IMPORT_UNSAFE_PATH');
   }
-  if (!['import.xml', 'offers.xml'].includes(value) && parts[0] !== 'import_files') {
+  const relative = parts[0] === '1cbitrix' ? parts.slice(1).join('/') : value;
+  if (value !== '1cbitrix' && !['import.xml', 'offers.xml'].includes(relative) &&
+      relative.split('/')[0] !== 'import_files') {
     throw importError('IMPORT_UNEXPECTED_FILE');
   }
   return value;
@@ -61,10 +63,12 @@ function archiveManifest(listing, limits) {
       throw importError('IMPORT_UNSAFE_ENTRY');
     }
     const size = Number(fields.Size);
-    if (directory && (size !== 0 || !name.startsWith('import_files'))) {
+    const relative = name.startsWith('1cbitrix/') ? name.slice('1cbitrix/'.length) : name;
+    const allowedDirectory = name === '1cbitrix' || relative === 'import_files' || relative.startsWith('import_files/');
+    if (directory && (size !== 0 || !allowedDirectory)) {
       throw importError('IMPORT_UNEXPECTED_FILE');
     }
-    if (!directory && (name === 'import_files' || fields.Encrypted !== '-')) {
+    if (!directory && (name === '1cbitrix' || relative === 'import_files' || fields.Encrypted !== '-')) {
       throw importError('IMPORT_UNSAFE_ENTRY');
     }
     total += size;
@@ -72,6 +76,11 @@ function archiveManifest(listing, limits) {
     if (entries.length > limits.files || total > limits.extractedBytes) {
       throw importError('IMPORT_LIMIT_EXCEEDED', 413);
     }
+  }
+  // Select one layout before extraction. A wrapper cannot override root XML/media.
+  const root = entries.some(entry => entry.name === '1cbitrix' || entry.name.startsWith('1cbitrix/')) ? '1cbitrix' : '';
+  if (root && entries.some(entry => entry.name !== root && !entry.name.startsWith(root + '/'))) {
+    throw importError('IMPORT_AMBIGUOUS_ROOT');
   }
   const fileNames = new Set(entries.filter(entry => !entry.directory).map(entry => entry.name.toLowerCase()));
   const allPaths = new Map(entries.map(entry => [entry.name.toLowerCase(), entry.name]));
@@ -92,10 +101,11 @@ function archiveManifest(listing, limits) {
     }
   }
   entries.push(...implicitDirectories);
-  if (!['import.xml', 'offers.xml'].every(name => entries.some(entry => entry.name === name && !entry.directory))) {
+  const prefix = root ? root + '/' : '';
+  if (!['import.xml', 'offers.xml'].every(name => entries.some(entry => entry.name === prefix + name && !entry.directory))) {
     throw importError('IMPORT_XML_REQUIRED');
   }
-  return {entries, total};
+  return {entries, total, root};
 }
 
 async function runArchive(executable, args, {signal, output, maxBytes}) {
@@ -198,7 +208,7 @@ async function extractArchive(archive, directory, limits, signal) {
     if (bytes !== entry.size) throw importError('IMPORT_INVALID');
   }
   await verifyExtracted(directory, manifest);
-  return {files: manifest.entries.filter(entry => !entry.directory).length, bytes: manifest.total};
+  return {files: manifest.entries.filter(entry => !entry.directory).length, bytes: manifest.total, root: manifest.root};
 }
 
 module.exports = {requireDisk, safeArchivePath, archiveManifest, runArchive, verifyExtracted, extractArchive};

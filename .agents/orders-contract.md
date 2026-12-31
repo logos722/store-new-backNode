@@ -28,7 +28,8 @@ externalId через orderProducts. Default composition пока legacy; persis
 
 В persistent режиме читаются только published карточки и один pinned ERP importId.
 Неизвестный/удалённый ID, slug вместо externalId и draft-only — 422 UNKNOWN_PRODUCT.
-Опубликованный товар без ERP строки — 422 PRODUCT_UNAVAILABLE; некорректные ERP
+Опубликованный товар без ERP строки или с PRICE_MISSING (цена null) —
+422 PRODUCT_UNAVAILABLE; некорректные ERP
 данные — 422 INVALID_PRODUCT_PRICE. Явный canPurchase=false запрещает новую заявку,
 даже если в объекте остались числовые цена/остаток. Одна плохая строка отклоняет
 весь заказ без частичного сохранения. Клиентские поля доступности игнорируются.

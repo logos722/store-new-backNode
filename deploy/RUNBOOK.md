@@ -1,5 +1,10 @@
 # Gelion: установка и эксплуатация
 
+AC-24: перед решением о запуске пройти [матрицу и checklist](../.agents/reports/ac24-acceptance.md).
+Локальные Docker roundtrip и browser tests не подтверждают внешнюю restic-копию,
+активность VPS backup timer или готовность настоящей XML-выгрузки. Устранить
+перечисленные блокеры и приложить evidence до production cutover.
+
 AC-06 добавляет закрытый multipart `/api/admin/imports`: [настройки и ограничения](../.agents/import-uploads.md).
 В `.env.example` IMPORT_UPLOAD_ROOT/IMPORT_7Z_PATH пусты: endpoint отвечает 503 до
 явной настройки приватного root и utility. AC-21 поставляет 7z, persistent mounts

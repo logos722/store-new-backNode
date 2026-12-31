@@ -44,6 +44,32 @@ test('real 7z: XML-only, nested photos, budgets, corrupt/foreign/encrypted archi
     await fs.mkdir(path.join(source, 'import_files/nested'), {recursive: true});
     await fs.writeFile(path.join(source, 'import_files/nested/photo.jpg'), 'fixture-photo');
     assert.equal((await extract(make('photos'))).files, 3);
+    await t.test('1cbitrix layout extracts its own XML/media and rejects mixed roots', async () => {
+      await fs.mkdir(path.join(source, '1cbitrix'));
+      for (const name of ['import.xml', 'offers.xml', 'import_files']) {
+        await fs.rename(path.join(source, name), path.join(source, '1cbitrix', name));
+      }
+      const wrapped = make('wrapped');
+      const result = await extract(wrapped);
+      assert.equal(result.root, '1cbitrix');
+      assert.equal(result.files, 3);
+      const output = path.join(root, `out-${outputId}`);
+      assert.equal(await fs.readFile(path.join(output, result.root, 'import.xml'), 'utf8'),
+        await fs.readFile(path.join(source, '1cbitrix/import.xml'), 'utf8'));
+      assert.equal(await fs.readFile(path.join(output, result.root, 'import_files/nested/photo.jpg'), 'utf8'), 'fixture-photo');
+      await fs.copyFile(path.join(source, '1cbitrix/import.xml'), path.join(source, 'import.xml'));
+      await assert.rejects(extract(make('mixed')), {code: 'IMPORT_AMBIGUOUS_ROOT'});
+      await fs.unlink(path.join(source, 'import.xml'));
+      if (process.platform !== 'win32') {
+        await fs.symlink('../../outside', path.join(source, '1cbitrix/import_files/link'));
+        await assert.rejects(extract(make('wrapped-link', ['.'], ['-snl'])), {code: 'IMPORT_UNSAFE_ENTRY'});
+        await fs.unlink(path.join(source, '1cbitrix/import_files/link'));
+      }
+      for (const name of ['import.xml', 'offers.xml', 'import_files']) {
+        await fs.rename(path.join(source, '1cbitrix', name), path.join(source, name));
+      }
+      await fs.rmdir(path.join(source, '1cbitrix'));
+    });
     await fs.writeFile(path.join(source, 'unexpected.txt'), 'unexpected');
     await assert.rejects(extract(make('unexpected')), {code: 'IMPORT_UNEXPECTED_FILE'});
     await fs.unlink(path.join(source, 'unexpected.txt'));

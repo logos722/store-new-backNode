@@ -44,8 +44,13 @@ spawn без shell с фиксированными flags, закрытым stdin
 без запроса пароля. Оглавление `l -slt -ba` ограничено 16 МиБ (и 2048 bytes/entry).
 Отказ при links/special entries, encryption, неизвестных/повторных metadata,
 traversal/absolute/drive/ADS paths, case collisions, file-directory conflicts,
-wildcards и неожиданных файлах. Разрешены только корневые import.xml, offers.xml
-и необязательная папка import_files с обычными файлами. Разделители Windows
+wildcards и неожиданных файлах. Разрешены два взаимоисключающих layout:
+import.xml, offers.xml и необязательная import_files в корне либо та же структура
+в единственной папке `1cbitrix/`. Имена регистрозависимы. Корень выбирается по
+проверенному manifest до записи файлов; смешанные layout/XML/media отклоняются
+с IMPORT_AMBIGUOUS_ROOT, произвольные другие папки не просматриваются.
+Явная запись directory `1cbitrix` в 7z необязательна; файл с таким именем запрещён.
+Разделители Windows
 нормализуются до `/` перед проверкой. Оба XML обязательны; корректность содержимого
 проверяет AC-05 на стадии worker, upload сам не делает ERP ready.
 
@@ -71,7 +76,7 @@ retention — AC-22, HTTP cancel AC-07 не удаляет файлы.
 Основные errors: 400 INVALID_BODY/INVALID_QUERY/IMPORT_CANCELLED,
 409 IMPORT_BUSY, 413 UPLOAD_TOO_LARGE/IMPORT_LIMIT_EXCEEDED,
 415 UNSUPPORTED_FORMAT, 422 IMPORT_INVALID/IMPORT_UNSAFE_PATH/IMPORT_UNSAFE_ENTRY/
-IMPORT_DUPLICATE_PATH/IMPORT_UNEXPECTED_FILE/IMPORT_XML_REQUIRED/IMPORT_TIMEOUT,
+IMPORT_DUPLICATE_PATH/IMPORT_UNEXPECTED_FILE/IMPORT_AMBIGUOUS_ROOT/IMPORT_XML_REQUIRED/IMPORT_TIMEOUT,
 503 IMPORT_CONFIGURATION/IMPORT_DISK_FULL/IMPORT_ARCHIVER_UNAVAILABLE/STORAGE_UNAVAILABLE.
 Ответы не включают stderr архиватора, имена entries, пути или ошибки Mongo.
 

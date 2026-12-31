@@ -1,5 +1,10 @@
 # Архитектура и связи
 
+AC-24: [матрица приёмки и блокеры запуска](reports/ac24-acceptance.md) связывает
+полное ТЗ со сценариями BE/FE/Docker и отдельно отмечает непроверенный внешний
+VPS backup/restore. Локальный сквозной fixture использует настоящий 7z, HTTP,
+Mongo и опционально собранный Next; его прохождение не включает production reader.
+
 Проверено 2026-12-26 по backend `fbb4c20` и текущему frontend checkout.
 Рабочий production и реальные данные не проверялись. Это карта реализации;
 планируемые изменения находятся в [backlog](audit/backlog.md).
@@ -97,9 +102,15 @@ AC-05: `seed-from-xml.js` читает data/import.xml и offers.xml целик�
 `--validate-only` требует явный priceTypeId, проверяет оба полных XML и связи offers,
 не загружает Mongo и не требует фото. AC-22 полностью отключает `--replace-catalog`
 и старый host wrapper до IO; изменения ERP выполняются через staff job/review/apply.
+По решению пользователя 31.12.2026 missing/negative quantity нормализуется в 0,
+missing price — в null, с warnings отчёта. ERP row без цены остаётся в снимке;
+public/preview возвращают PRICE_MISSING и запрещают новый заказ до следующей
+корректной цены. Реальные нули, ERP disappearance и invalid data различаются.
 
 AC-06 добавляет [приватный upload 7z](import-uploads.md): оглавление и фактические
-квоты, cleanup до DB insert, checksum и uploaded job. AC-07 добавляет
+квоты, cleanup до DB insert, checksum и uploaded job. Общий extractor поддерживает
+два XML в корне либо внутри `1cbitrix/`, выбирая единственный root по manifest;
+worker использует тот же root при каждой повторной подготовке. AC-07 добавляет
 [устойчивую подготовку](import-jobs.md): opt-in main worker, global Mongo lease,
 heartbeat/fencing, parser thread, restart/shutdown и post-switch recovery primitive,
 историю/GET/cancel. AC-08 сохраняет построчный diff/prepared rows, base/version,

@@ -43,7 +43,10 @@ assets и типизированных значений; одна schema validat
 `insertErpRow` вставляет отдельную строку. Повтор идентичного содержимого возвращает
 прежнюю строку; другая строка с тем же importId+externalId — `ERP_SNAPSHOT_CONFLICT`.
 Новый importId не меняет прежний снимок, карточку или активный указатель. Нулевые
-price/quantity сохраняются как 0; missing/NaN/Infinity/negative отклоняются.
+price/quantity сохраняются как 0. Явный price=null допустим для отсутствующей
+цены (canPurchase=false); пропущенный price, NaN/Infinity/negative отклоняются.
+Quantity в storage обязательно finite >=0: missing/negative нормализует только
+CommerceML parser с предупреждением до записи снимка.
 Это storage primitive для **ещё не активного** снимка. AC-05 валидирует полный XML,
 выбранный priceTypeId и бизнес-правила; AC-09 запрещает дописывать активный/готовый
 snapshot и переключает указатель только после полной проверки. AC-02 не объявляет

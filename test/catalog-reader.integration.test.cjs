@@ -80,7 +80,7 @@ test('public catalog reader on isolated Mongo: visibility, DTO, pinned switch, o
     unit: 'шт', unitCode: '796', groupId: 'legacy-group'});
   await ProductErp.collection.insertMany([
     row('first', 'a', 10.075, 0), row('first', 'b', 20, 2), row('first', 'draft', 1, 1),
-    row('first', 'invalid', null, 2),
+    row('first', 'invalid', -1, 2),
     row('second', 'a', 100, 10), row('second', 'b', 200, 20), row('second', 'missing', 300, 30),
   ]);
   await CatalogState.collection.insertOne({_id: 'catalog', schemaVersion: 2,

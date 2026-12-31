@@ -42,12 +42,13 @@ async function prepareImport(job, {limits, priceTypeId, signal}) {
   // another attempt or a shared prepared/report artifact.
   const scratch = await fs.mkdtemp(path.join(directory, 'prepare-'));
   try {
-    await extractArchive(archive, path.join(scratch, 'extracted'), limits, signal);
+    const extractedDirectory = path.join(scratch, 'extracted');
+    const extracted = await extractArchive(archive, extractedDirectory, limits, signal);
     if (await checksumArchive(archive, limits.archiveBytes, signal) !== job.archiveChecksum) {
       throw importError('IMPORT_CHECKSUM_MISMATCH');
     }
     const [importXml, offersXml] = await Promise.all(['import.xml', 'offers.xml'].map(name =>
-      fs.readFile(path.join(scratch, 'extracted', name), {encoding: 'utf8', signal})));
+      fs.readFile(path.join(extractedDirectory, extracted.root, name), {encoding: 'utf8', signal})));
     return await parseInThread({importXml, offersXml, priceTypeId}, signal);
   } finally {
     // scratch comes only from mkdtemp under the verified private job directory.
