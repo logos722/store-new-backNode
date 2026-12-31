@@ -151,6 +151,7 @@ module.exports = {
   ImportReportItem: mongoose.model('ImportReportItem', new mongoose.Schema({
     _id: {type: String, required: true},
     reportVersion: {type: String, required: true},
+    createdAt: {type: Date},
     position: {type: Number, required: true},
     item: {type: mongoose.Schema.Types.Mixed, required: true},
     row: {type: mongoose.Schema.Types.Mixed, default: null},

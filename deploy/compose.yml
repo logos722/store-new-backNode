@@ -25,8 +25,14 @@ services:
     <<: *common
     image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to a GHCR digest}
     env_file: ./backend.env
+    environment:
+      HOST_WRITER_LOCK: /run/gelion/writers.lock
     ports: ["127.0.0.1:5000:5000"]
     volumes:
+      - type: bind
+        source: /opt/gelion/coordination/writers.lock
+        target: /run/gelion/writers.lock
+        bind: {create_host_path: false}
       - /opt/gelion/data/images:/app/public/images:ro
       - /opt/gelion/data/xml:/app/data:ro
       - type: bind

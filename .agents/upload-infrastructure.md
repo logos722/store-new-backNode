@@ -118,7 +118,8 @@ maintenance. Это подготовка инфраструктуры без в�
 `sudo bash deploy/test/upload-storage.sh` проверяет её на временных файлах с mocks;
 не направлять этот тест в production paths.
 
-Действующий backup пока включает только Mongo + images/xml: он **не покрывает**
-новые media/uploads. AC-22 должна добавить согласованный backup/restore и
-host maintenance gate до включения production writers. Наличие bind mounts само
+AC-22 добавляет [согласованный backup/restore и host maintenance gate](catalog-maintenance.md)
+для Mongo + images/xml/uploads/media. Это изменение кода не доказывает его выпуск
+на VPS: до включения production writers подтвердить новый digest, lock mount,
+работающий timer, успешную внешнюю копию и restore drill. Наличие bind mounts само
 по себе не доказывает восстановление файлов вместе с metadata Mongo.

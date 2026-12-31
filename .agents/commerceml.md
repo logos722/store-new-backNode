@@ -59,13 +59,11 @@ node seed-from-xml.js --validate-only --price-type-id confirmed-price-type
 Два XML без фото достаточны. Unit fixtures — `test/fixtures/commerceml`, матрица
 и проверки CLI — `test/commerceml.test.cjs`, `test/import.test.js`.
 
-`--replace-catalog` остаётся отдельной **legacy maintenance** операцией через
-production wrapper с backup/lock. После общей ERP-проверки строит legacy projection
-description/category/weight/image, проверяет Mongoose schema и указанные image paths,
-потом staging/indexes/rename. Поэтому успешная ERP validate-only ещё не подтверждает
-готовность legacy фотографий/metadata к replacement. Защита от replacement
-schemaVersion>=2 сохранена. Этот путь нельзя использовать для admin ERP apply;
-редакторские данные постоянного каталога через него не обновляются.
+AC-22 полностью отключает `--replace-catalog` до чтения XML/БД; старый host wrapper
+также отказывает до backup/maintenance. Validate-only не изменяет каталог. Новый
+импорт и ERP rollback проходят через staff upload/report/review/apply; см.
+[backup/maintenance](catalog-maintenance.md). Чистая legacy projection остаётся
+модульной функцией для fixtures, но не имеет CLI-пути записи.
 
 Проверены синтетические fixtures, не фактическая выгрузка 1С. Конкретный priceTypeId,
 формат единиц/кратности, политика negative/missing offer и нулевой цены требуют

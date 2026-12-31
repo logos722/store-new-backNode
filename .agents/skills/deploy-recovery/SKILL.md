@@ -23,7 +23,8 @@ AC-21: [поставка uploads/media](../../upload-infrastructure.md). Пер�
 Mounts не создают host paths; storage preflight main требует доступный 7z/запись/диск.
 Проверять отдельные точные Nginx locations и Docker recreation через
 `node deploy/checks/upload-infrastructure.mjs IMAGE`. Старый backup не покрывает
-uploads/media; production writers не включать до AC-22. Изменения серверных файлов
+uploads/media; AC-22 добавляет [полный backup/maintenance](../../catalog-maintenance.md),
+но production writers требуют подтверждённого rollout и внешнего restore. Изменения серверных файлов
 и фактическое пересоздание контейнера — разные шаги, фиксировать оба.
 
 ## Связанные условия
@@ -36,12 +37,15 @@ uploads/media; production writers не включать до AC-22. Измене
 - Образы закреплены digest. deploy разрешает frontend/backend + SHA256,
   forced SSH command не eval-ит ввод. CI PR проверяет, master публикует/деплоит.
   Сохраняй rollback отдельно выбранного сервиса и проверки health/categories.
-- Backup/import/deploy используют один flock. Backup останавливает backend для
-  согласованного снимка Mongo/images/xml, затем отправляет encrypted restic.
-  Import делает backup до захвата своего lock, затем validate/maintenance/replace.
-- Restore drill использует новый каталог и Mongo container --network none;
-  не превращай drill в восстановление поверх production. Secrets/configuration
-  имеют отдельную процедуру; counts в stdout не доказывают полноту восстановления.
+- Backup/deploy/cleanup используют общий host flock; backend весь lifetime держит
+  shared writers.lock. После stop backup/cleanup получают exclusive writers lock;
+  inode не заменять. prepare-storage.sh должен подготовить его до нового Compose.
+  Backup использует Mongo fsyncLock, копирует всю БД/images/xml/uploads/media с
+  manifest, затем encrypted restic. Legacy replacement и wrapper отключены.
+- Restore drill использует новый каталог и private internal Docker network без
+  published ports; отдельный Mongo с TTL off и app без workers/SMTP сверяют hashes,
+  индексы, files/references/reader/health. Не превращай drill в восстановление поверх
+  production. Secrets/configuration имеют отдельную процедуру.
 
 ## Проверка
 

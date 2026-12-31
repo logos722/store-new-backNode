@@ -49,7 +49,11 @@ test('validate-only and module import never load Mongo even for valid XML', t =>
   assert.match(unconfigured.stdout, /configuration/);
   assert.doesNotMatch(unconfigured.stderr, /MONGO_LOADED/);
   fs.writeFileSync(path.join(root, 'data/offers.xml'), '<broken>');
-  const invalid = invoke([script, '--replace-catalog', '--price-type-id', 'retail']);
+  const replacement = invoke([script, '--replace-catalog', '--price-type-id', 'retail']);
+  assert.equal(replacement.status, 1);
+  assert.match(replacement.stderr, /LEGACY_REPLACEMENT_DISABLED/);
+  assert.doesNotMatch(replacement.stderr, /MONGO_LOADED/);
+  const invalid = invoke([script, '--validate-only', '--price-type-id', 'retail']);
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /INVALID_XML/);
   assert.doesNotMatch(invalid.stderr, /MONGO_LOADED/);

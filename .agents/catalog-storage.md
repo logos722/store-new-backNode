@@ -111,11 +111,10 @@ unique, partial `{slug:{$type:'string'}}`, collation simple. Существую�
    выбирает полностью записанный снимок на standalone Mongo, без многообъектной
    транзакции. Предыдущий снимок хранится для pinned readers/recovery/rollback.
 
-`seed-from-xml --replace-catalog` после connect проверяет singleton **или** хотя бы
-один products.schemaVersion>=2 и завершается
-`PERSISTENT_CATALOG_REPLACEMENT_FORBIDDEN` **до staging/rename**. `--validate-only`
-по-прежнему не обращается к Mongo. Guard не заменяет общий lock: старый импорт и
-начальная миграция не могут идти одновременно. Нельзя откатывать backend на старый
+AC-22 полностью отключает `seed-from-xml --replace-catalog` и host wrapper до IO.
+`--validate-only` по-прежнему не обращается к Mongo. Сохранённый storage guard
+дополнительно защищает старых модульных callers; host lock описан в
+[maintenance](catalog-maintenance.md). Нельзя откатывать backend на старый
 binary и запускать replacement, обходя guard. После появления редакторского контента
 rollback релиза не означает rollback ERP/данных; сохранить marker и registry,
 при необходимости оставить maintenance. Проверенный restore — отдельная операция.

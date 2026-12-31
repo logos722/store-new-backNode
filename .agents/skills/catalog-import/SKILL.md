@@ -79,8 +79,8 @@ CLI и будущий admin worker используют `services/commerceml.js`
 priceTypeId обязателен. Для fixtures используй временный cwd с data/import.xml,
 offers.xml; public/images нужен только legacy replacement. Покрой singleton/array,
 optional fields, duplicate IDs, missing/zero/ambiguous price, offers и partial export.
-XML Картинка не входит в ERP rows и не управляет gallery. Проверка schema/image paths
-выполняется дополнительно только для `--replace-catalog`.
+XML Картинка не входит в ERP rows и не управляет gallery. Legacy replacement
+отключён AC-22, включая проверку schema/image paths этого CLI-пути.
 
 AC-06: [приватный upload 7z, конфигурация и cleanup](../../import-uploads.md).
 POST `/api/admin/imports` подключён после staff/CSRF, до JSON parser; только один
@@ -107,11 +107,12 @@ production delivery — [AC-21](../../upload-infrastructure.md). Перед вн
 maintenance writers останови все workers. Production writers не включать до
 согласованного backup uploads/media и maintenance AC-22.
 
-`--replace-catalog` — полная замена коллекции через staging + indexes + atomic rename.
-Обычная проверка кода не разрешает запуск replacement или rebuild на реальной БД.
-Production wrapper выполняет backup и maintenance; при изменении lifecycle смотри
-[deploy-recovery](../deploy-recovery/SKILL.md). Интеграционный тест должен доказать,
-что ошибка до rename сохраняет старую коллекцию и индексы корректны после успеха.
+AC-22 полностью отключает `--replace-catalog` и старый wrapper до IO; validate-only
+остаётся без Mongo. [Maintenance](../../catalog-maintenance.md) описывает shared
+host flock lifetime backend, согласованный backup/drill и offline cleanup. Внешние
+CLI обязаны соблюдать оба host locks. Обычная проверка не разрешает rebuild/restore
+на реальной БД. ERP rollback — новая загрузка/review/apply исходного полного архива,
+release rollback не переключает ERP. См. [deploy-recovery](../deploy-recovery/SKILL.md).
 
 ## Query после B-08
 

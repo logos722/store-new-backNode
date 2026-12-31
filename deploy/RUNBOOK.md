@@ -4,7 +4,8 @@ AC-06 добавляет закрытый multipart `/api/admin/imports`: [на�
 В `.env.example` IMPORT_UPLOAD_ROOT/IMPORT_7Z_PATH пусты: endpoint отвечает 503 до
 явной настройки приватного root и utility. AC-21 поставляет 7z, persistent mounts
 и отдельные Nginx limits: [поставка и проверка](../.agents/upload-infrastructure.md).
-Backup/restore новых media/uploads и общий maintenance gate остаются AC-22.
+AC-22 добавляет [backup/restore, host flock и offline cleanup](../.agents/catalog-maintenance.md).
+Датированный production-снимок после AC-21 не подтверждает выпуск этого кода.
 Не направлять upload в public/images и не включать production импорт только настройкой env.
 
 ## Что подготовлено и что ещё требуется
@@ -157,7 +158,7 @@ systemctl list-timers 'gelion-*'
 Скопировать `import.xml` и `offers.xml` в `/opt/gelion/data/xml`, изображения — в `/opt/gelion/data/images/import_files/...`, сохраняя пути из XML. Выдать чтение UID 1000 контейнера, без права записи: каталоги 0755, файлы 0644. XML и изображения не попадают в Docker build context.
 
 ```bash
-sudo /opt/gelion/bin/import.sh --replace-catalog
+docker compose --env-file images.env run --rm --no-deps backend node seed-from-xml.js --validate-only
 ```
 
 В `backend.env` явно задать `COMMERCE_ML_PRICE_TYPE_ID` — подтверждённый владельцем
@@ -165,13 +166,54 @@ sudo /opt/gelion/bin/import.sh --replace-catalog
 `СодержитТолькоИзменения="false"`. Неполные offers/цены/остатки и неоднозначность
 блокируют импорт; missing не превращается в 0. [Правила AC-05](../.agents/commerceml.md).
 
-Сначала создаётся успешная внешняя копия, затем выполняется общая ERP validate-only
-без Mongo/фото. Legacy replacement дополнительно проверяет схему, metadata и
-существование указанных изображений до подключения/записи Mongo. Полная новая
-коллекция и индексы создаются отдельно, затем переключаются атомарным rename.
-Ошибка подготовки не удаляет текущий каталог. Заказы и пользователи не заменяются.
-Импорт не запускается при рестарте контейнера. Replacement запрещён при наличии
-schemaVersion>=2: это legacy путь, не admin ERP apply постоянного каталога.
+Validate-only не обращается к Mongo/фото. `--replace-catalog` и import.sh полностью
+отключены до IO: полная замена products недопустима после появления постоянного
+контента. Обычный новый импорт — staff upload/report/review/apply; backend при нём
+не останавливается. ERP rollback выполняется новой загрузкой исходного полного
+архива через тот же review/apply, отдельно от rollback image. Старый applied job
+возвращает прежний результат и не переключает каталог повторно.
+
+## AC-22: rollout backup и offline cleanup
+
+До нового Compose выполнить проверенный `prepare-storage.sh`: он создаёт shared
+lock inode `/opt/gelion/coordination/writers.lock`, root:1000, 0660. Его нельзя
+заменять при работающем backend. Новый Compose монтирует lock с create_host_path:false;
+новый image запускает Node через shared flock до завершения worker/HTTP. Изменения
+Compose и image доставлять согласованно, с сохранёнными предыдущими версиями и
+выключенными новыми writers. Обновить bin scripts, сверить Compose config, затем
+выпустить image по обычному разрешённому процессу с digest. Проверить 7z,
+check-storage.cjs, UID/права, health и legacy images. Не включать roots/worker,
+опираясь только на AC-21 mounts или успешный startup.
+
+Повторить диагностику backup: `systemctl status gelion-backup.timer`,
+`systemctl list-timers 'gelion-*'`, `journalctl -u gelion-backup.service`, timestamp
+state/backup-success и доступность restic repository. После AC-21 был отмечен inactive
+timer и backup-success 07.11.2026; это исторический снимок, а не текущий результат.
+Зафиксировать причину inactive/failure. Выполнить новый backup и restore drill его
+внешнего snapshot, затем включить/проверить timer и алерты. Изменения этого
+репозитория сами по себе не подтверждают внешнюю копию или восстановление VPS.
+
+Backup теперь делает fsyncLock Mongo (включая TTL writers), dump всей gelion,
+manifest документов/индексов/files и images/xml/uploads/media. Доступ root к Mongo
+нужен для fsyncLock/unlock. При отказе unlock/restart maintenance сохраняется:
+оператор проверяет `db.currentOp().fsyncLock`, причину сбоя и здоровье приложения,
+не снимает maintenance вслепую. Snapshot отправляется в restic после восстановления
+сервиса; backup-success обновляется после всех backup/forget/check.
+
+Отдельная очистка, по умолчанию retention 30 дней:
+
+```bash
+sudo /opt/gelion/bin/catalog-maintenance.sh cleanup --dry-run
+sudo /opt/gelion/bin/catalog-maintenance.sh cleanup --execute
+```
+
+Оба прохода временно останавливают backend под maintenance/двумя locks.
+Execute сначала требует свежую успешную внешнюю копию. Сохраняются active/previous,
+незавершённые jobs, pinned snapshots/reports и draft/published assets. История jobs,
+products/identifiers/references/fence sequence и заказы не удаляются.
+Подробная политика и диагностика failed/expired/stale —
+[catalog-maintenance](../.agents/catalog-maintenance.md). Это отдельная операция,
+обычный импорт не вызывает cleanup и не останавливает backend.
 
 ## 8. Восстановление и приёмка
 
@@ -181,7 +223,12 @@ schemaVersion>=2: это legacy путь, не admin ERP apply постоянн�
 sudo /opt/gelion/bin/restore-drill.sh SNAPSHOT_ID
 ```
 
-Создаётся новый `/opt/gelion-restore.*`, Mongo работает без сети и опубликованных портов; после проверки контейнер удаляется, восстановленные данные остаются для сравнения. Сверить количество товаров/заказов/пользователей, выборочные цены и картинки. Цель 4 часа — проверяется измерением полного восстановления, а не обещанием скрипта.
+Создаётся новый `/opt/gelion-restore.*` и private internal Docker network без
+published ports. Mongo с TTL off и отдельное приложение без SMTP/workers проверяют
+manifest всей БД, индексы, SHA-256 files, references, health и реальный reader.
+Новый drill требует snapshot с manifest.json; старые counts-only копии не выдаются
+за проверенные. Контейнеры/сеть удаляются, восстановленные файлы остаются.
+Цель 4 часа проверяется измерением полного восстановления.
 
 При полной потере VPS: создать новый сервер, повторить bootstrap, восстановить доступ к S3/пароль restic и секреты, выполнить restore drill, перенести восстановленные изображения/XML и дамп в новый Compose, загрузить дамп через mongorestore с root auth, выставить сохранённые digest, запустить приложения, проверить и только затем направить DNS. Не запускать импорт XML поверх восстановленной БД. Перенос восстановленного Mongo data-dir между версиями не использовать; работать через logical dump.
 
