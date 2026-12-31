@@ -130,7 +130,7 @@ sequenceDiagram
   participant M as MongoDB
   participant S as SMTP
   C->>E: Idempotency-Key + items id/quantity + customerInfo
-  E->>E: validate / replay lookup / Product snapshot / server total
+  E->>E: validate / replay lookup / pinned catalog snapshot / server total
   E->>M: Order.save + pending notification (unique key)
   M-->>E: orderId
   E-->>C: 201 + orderId + server items/total + notification status
@@ -138,10 +138,16 @@ sequenceDiagram
   E->>S: письмо менеджеру + XLSX из сохранённого снимка
 ```
 
-Вход items id/quantity, Product определяет сохранённый snapshot и сумму в RUB.
+Вход items id/quantity, общий catalog reader определяет сохранённый snapshot и сумму
+в RUB. Новый заказ использует один pin для всех позиций; default пока legacy,
+persistent выбирает published + зафиксированный ERP importId. Draft/unknown,
+ERP missing и некорректные ERP данные отклоняются до сохранения всего заказа;
+явный canPurchase=false запрещает новую заявку. Replay/lookup не читают каталог.
 Согласие принимается только как true, сохраняются факт и серверное время.
 Недостаточный/неизвестный stock допускается с явным статусом как заявка менеджеру;
 неизвестный товар отклоняется. Резервирования и оплаты нет.
+В persistent режиме stock=0/превышение дают on_request без обрезания requested
+quantity; неизвестный stock — только совместимость legacy/исторических заказов.
 
 Обязательный Idempotency-Key UUID v4: partial unique index и fingerprint запроса.
 Replay возвращает прежний заказ, другой payload — 409. GET /api/orders/result
