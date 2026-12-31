@@ -107,7 +107,10 @@ review actor и stale/recalculate, не меняя публичный катал
 проверенный immutable ERP snapshot → новые draft-only карточки → fenced CAS указателя
 по baseImportId → durable job result. Общий lease и монотонный fence защищают switch,
 recovery завершается до следующего применения; старый applied повторяется по job.
-Контент и прежние ERP snapshots сохраняются; invalidation остаётся pending для AC-20.
+Контент и прежние ERP snapshots сохраняются; [AC-20 backend](plans/ac-20-backend-handoff.md)
+подтверждает durable invalidation при политике no-store и повторяет после restart.
+Main-only consumer не меняет бизнес-операции; staff GET `/api/admin/catalog-freshness`
+показывает pending counts. Frontend refetch/отключение кэшей и сквозная приёмка ещё нужны.
 [AC-21](upload-infrastructure.md) поставляет utility/mounts/Nginx и preflight.
 До настройки upload закрыт 503; production writers ждут backup AC-22,
 worker по умолчанию выключен.

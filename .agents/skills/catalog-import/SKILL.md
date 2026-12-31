@@ -32,7 +32,10 @@ preflight и остановленных writers. Не запускай её ав
 Категории/definitions и draft mutations используют `withReferenceWrite`; AC-12
 публикует внутри этого же durable gate. Lock не истекает: crash recovery только
 при остановленных writers по catalog-references.md. Reference mutations сохраняют
-pending invalidation вместе с registry; AC-20 поглощает intent с CAS по version.
+pending invalidation вместе с registry; [AC-20 backend](../../plans/ac-20-backend-handoff.md)
+поглощает intent с CAS по version. Main-only consumer повторяет pending после сбоя;
+staff GET `/api/admin/catalog-freshness` показывает counts. complete относится к
+серверной no-store политике, а не к обновлению всех браузеров; FE refetch ещё нужен.
 Не удаляй aliases/legacy mappings. Публичные media URLs формирует общий adapter
 только из published gallery; preview остаётся staff-only. Перед AC-12 publish
 вызывай validateGallery(externalId, draft.gallery) внутри withReferenceWrite.

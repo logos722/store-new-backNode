@@ -15,6 +15,7 @@ const {saveImportReport, reviewImport} = require('../services/import-report');
 const {prepareCatalogStorage, ensureProductCard} = require('../services/catalog-storage');
 const {runImportOnce} = require('../services/import-worker');
 const {cancelImport} = require('../services/import-jobs');
+const {reconcileCatalogInvalidation, getCatalogFreshness} = require('../services/catalog-invalidation');
 
 const row = (externalId, price = 10) => ({externalId, sourceName: `ERP ${externalId}`, article: null,
   price, priceTypeId: 'retail', currency: 'RUB', quantity: 0, unit: 'шт', unitCode: '796', groupId: null});
@@ -70,6 +71,37 @@ test('ERP apply and fault recovery on isolated standalone Mongo', {
     await ImportLease.updateOne({_id: 'import-worker'}, {$set: {until: new Date(0)}});
     await CatalogState.updateOne({_id: 'catalog'}, {$set: {applyUntil: new Date(0)}});
   };
+
+  await t.test('AC-20 retries invalidation without replaying apply, including superseded jobs and CAS races', async () => {
+    await reset();
+    const first = await ready([row('freshness')]);
+    const applied = await apply(first);
+    const committed = await state();
+    const history = (await jobState(first.id)).history;
+    assert.equal(applied.job.result.invalidation, 'pending');
+    await assert.rejects(reconcileCatalogInvalidation({beforeAcknowledge: async () => {
+      throw new Error('injected invalidation failure');
+    }}), /injected/);
+    assert.equal((await getCatalogFreshness()).pending.erp, 1);
+    const second = await ready([row('freshness', 20)]);
+    let newer;
+    await reconcileCatalogInvalidation({beforeAcknowledge: async intent => {
+      if (intent.source === 'erp') newer = await apply(second);
+    }});
+    const switched = await state();
+    assert.notEqual(switched.catalogVersion, committed.catalogVersion);
+    assert.equal(switched.invalidation, 'pending');
+    assert.equal(newer.job.result.invalidation, 'pending');
+    await reconcileCatalogInvalidation();
+    assert.equal((await getCatalogFreshness()).invalidation, 'complete');
+    assert.equal((await state()).activeImportId, switched.activeImportId);
+    assert.equal((await state()).catalogVersion, switched.catalogVersion);
+    assert.deepEqual((await jobState(first.id)).history, history);
+    const replay = await apply(first);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.job.result.invalidation, 'complete');
+    assert.equal(replay.job.result.activeImportId, committed.activeImportId);
+  });
 
   await t.test('staff HTTP apply returns a private bounded result and replays with 200', async st => {
     await reset();
