@@ -12,6 +12,8 @@ const image = process.argv[2] || 'gelion-check';
 const mongoImage = 'mongo:8.0.34@sha256:b9924c330a8bbc5800fe9c69f04a84e221eca7b28fd049a0354147d9908fa142';
 const prefix = 'ac22-' + randomUUID();
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'ac22-roundtrip-'));
+const manifestFile = path.join(temporary, 'manifest.json');
+const manifestMount = ['-v', `${manifestFile}:/backup/manifest.json:ro`];
 const containers = [];
 const volumes = [];
 const names = ['images', 'xml', 'uploads', 'media'];
@@ -72,7 +74,12 @@ try {
   docker('exec', source, 'mongosh', '--quiet', '--eval', 'db.fsyncLock()');
   const manifest = docker('run', '--rm', '--network', prefix, '--entrypoint', 'node', ...env(source), ...mounted('source', appTargets),
     image, 'scripts/catalog-maintenance.cjs', 'manifest');
-  await fs.writeFile(path.join(temporary, 'manifest.json'), manifest);
+  await fs.writeFile(manifestFile, manifest);
+  // The host runner and image node user have different UIDs on Linux. Keep the
+  // mkdtemp directory private and bind only this readable fixture file into app.
+  await fs.chmod(manifestFile, 0o644);
+  docker('run', '--rm', '--user', '10001:10001', '--network', 'none', '--entrypoint', 'node', ...manifestMount,
+    image, '-e', "JSON.parse(require('node:fs').readFileSync('/backup/manifest.json', 'utf8'))");
   const dump = execFileSync('docker', ['exec', source, 'mongodump', '--db', 'gelion', '--archive', '--gzip'],
     {maxBuffer: 8 * 1024 ** 2, stdio: ['pipe', 'pipe', 'pipe']});
   docker('run', '--rm', '--user', '0', '--entrypoint', 'sh', ...mounted('source', names.map(name => `/files/${name}`)),
@@ -86,7 +93,7 @@ try {
   assert.equal(docker('wait', candidate), '0');
   assert.match(docker('logs', candidate), /CANDIDATE_STARTED/);
   docker('run', '-d', '--name', application, '--init', '--network', prefix, ...env(restored), ...mounted('restored', appTargets),
-    '-v', `${temporary}:/backup:ro`, image, 'node', 'scripts/restore-application.cjs');
+    ...manifestMount, image, 'node', 'scripts/restore-application.cjs');
   let live = false;
   for (let attempt = 0; attempt < 60; attempt++) {
     try {docker('exec', application, 'node', '-e', "fetch('http://127.0.0.1:5000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"); live = true; break;}

@@ -55,8 +55,17 @@ async function run(args = process.argv.slice(2)) {
   } finally {await mongoose.disconnect();}
 }
 
-if (require.main === module) run().catch(() => {
-  console.error('Catalog maintenance failed; inspect configuration and integrity in a private operator session');
+if (require.main === module) run().catch(error => {
+  const safeCodes = new Set([
+    'EACCES', 'ENOENT', 'INVALID_ARGUMENTS', 'OFFLINE_MAINTENANCE_REQUIRED',
+    'UNSAFE_STORAGE', 'INVALID_RETENTION', 'MISSING_ERP_SNAPSHOT', 'MISSING_MEDIA_FILE',
+    'MISSING_CATEGORY', 'MISSING_DEFINITION', 'MISSING_MEDIA_REFERENCE', 'RESTORE_MISMATCH',
+    'RESTORE_APP_UNAVAILABLE', 'RESTORE_READER_MISMATCH', 'RESTORE_URL_MISMATCH',
+    'RESTORE_DRAFT_MEDIA_EXPOSED', 'RESTORE_MEDIA_URL_MISMATCH',
+  ]);
+  const code = safeCodes.has(error?.code) ? error.code :
+    safeCodes.has(error?.message) ? error.message : 'MAINTENANCE_FAILED';
+  console.error(`Catalog maintenance failed: ${code}; inspect configuration and integrity in a private operator session`);
   process.exitCode = 1;
 });
 module.exports = {run};
