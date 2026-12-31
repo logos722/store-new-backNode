@@ -8,7 +8,7 @@ session/me/logout и общую границу доступа: [состояни
 AC-04 реализует categories/attribute-definitions: [фактический API и ограничения](../catalog-references.md).
 AC-06/07 реализуют upload/GET imports/cancel и подготовку worker:
 [lifecycle и ограничения](../import-jobs.md). AC-08 реализует report/review/recalculate
-и динамический canApply для actor; apply остаётся AC-09. AC-11 реализует
+и динамический canApply для actor; AC-09 реализует apply/recovery. AC-11 реализует
 [media](../catalog-media.md), AC-12 — [products/save/preview/publish](../catalog-editor.md).
 Остальные endpoints ещё не реализованы этим контрактом.
 
@@ -262,7 +262,8 @@ POST `/imports/:id/review`: `{reportVersion}` →200
 не доказывает прочтение каждой строки. Review не меняет ERP и не создаёт apply job.
 
 POST `/imports/:id/apply`: `{reportVersion,reviewId}` →202
-`{contractVersion,job}`. Сервер проверяет ready, тот же actor review, отсутствие
+`{contractVersion,job}` (текущая реализация завершает apply в запросе, первое
+успешное обращение уже возвращает applied). Сервер проверяет ready, тот же actor review, отсутствие
 errors, файлы/checksum, актуальность baseImportId и lease. Конкурентный apply
 другого job =>409 IMPORT_BUSY либо REPORT_STALE после завершения конкурента.
 Stale report пересчитывается POST `/imports/:id/recalculate` с `{revision}` →202:

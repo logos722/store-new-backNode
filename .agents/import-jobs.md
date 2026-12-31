@@ -1,4 +1,4 @@
-# AC-07/08: устойчивые задания и отчёты импорта
+# AC-07/08/09: задания, отчёты и применение импорта
 
 `import_jobs` хранит lifecycle независимо от вкладки: автор/время upload, revision,
 history переходов, heartbeatAt, attempts, закреплённый server priceTypeId,
@@ -21,7 +21,7 @@ uploaded/ready без активного lease. Validating/applying/terminal н�
 Переходы подготовки: uploaded → validating → ready либо failed. При штатном stop
 validating → uploaded с history code IMPORT_SHUTDOWN. Failed/cancelled терминальны.
 Ready означает успешную строгую ERP-валидацию и сохранённый отчёт AC-08.
-Apply endpoint остаётся AC-09. Старые ready jobs без reportVersion требуют
+Apply реализован AC-09 (ниже). Старые ready jobs без reportVersion требуют
 recalculate; canApply у них false.
 
 ## Отчёт и подтверждение AC-08
@@ -49,7 +49,7 @@ POST `/imports/:id/review` с `{reportVersion}` сохраняет server review
 привязанные к job/version/base, и увеличивает revision. Успех возвращает
 `{contractVersion,reviewId,reportVersion,baseImportId}`. canApply=true только для
 этого actor, ready job без errors с review и совпадающим текущим activeImportId.
-Это предусловие будущего apply, а не включённый endpoint. Чужой review не подходит;
+Apply повторяет эти проверки под lease. Чужой review не подходит;
 после перезагрузки UI может явно подтвердить просмотр ещё раз (новый reviewId).
 Review не обещает прочтения каждой строки. UI обязан показать summary/warnings.
 
@@ -116,9 +116,49 @@ deadline 15 секунд: при недоступной БД возможен fo
 Applying восстанавливается **раньше новых uploads**: если catalog_state.activeJobId
 совпадает с job и есть activeImportId/switchedAt, job → applied с сохранённым итогом.
 Иначе → failed/IMPORT_APPLY_INTERRUPTED; автоматического повторного switch нет.
-Это recovery primitive для AC-09, не реализация apply. AC-09 обязан брать тот же
-executor lease и завершать recovery перед следующим switch; иначе одного текущего
-catalog_state недостаточно для доказательства истории нескольких switches.
+Apply берёт тот же executor lease и завершает recovery всех applying перед новым
+switch; пока хотя бы один applying имеет действующий job lease, новый apply получает
+409 IMPORT_BUSY. Поэтому итог предыдущего switch сохраняется в job до следующего,
+а повтор старого applied возвращает сохранённый результат даже после новых импортов.
+
+## Применение ERP — AC-09
+
+POST `/imports/:id/apply` принимает только `{reportVersion,reviewId}` без query.
+Проверяются тот же staff actor, ready/errors/base, checksum приватного archive.7z,
+полнота и типы prepared rows выбранной версии и обязательные unique indexes.
+Отсутствующие индексы дают 503 IMPORT_INDEXES_REQUIRED; apply не создаёт их.
+Нет catalog_state schemaVersion=2 — 503 CATALOG_NOT_INITIALIZED. Подготовка storage
+и согласованный cutover остаются отдельными maintenance шагами AC-23.
+
+HTTP выполняет apply под lease с heartbeat и IMPORT_TIMEOUT_MS; первое успешное
+применение возвращает 202 `{contractVersion:1,job}` уже с state=applied.
+Повтор с тем же actor/report/review во время работы — 202 applying, после — 200
+applied с прежним result. Чужой review — 409 INVALID_STATE; другая версия/база —
+409 REPORT_STALE. Истёкший applying повтор сначала восстанавливает, даже если
+polling worker выключен. Invalidations/cleanup не запускаются этим endpoint.
+
+Все executors увеличивают монотонный `import_leases.fence` и до recovery закрепляют
+его в `catalog_state.applyFence/applyOwner/applyUntil`. Не удалять/reset lease
+collection во время работы: sequence участвует в fencing. Продление apply сначала
+обновляет global lease, затем state и job. CAS switch проверяет fence/owner,
+expected baseImportId и applyUntil через серверный `$$NOW` в том же документе.
+Запоздалый executor не переключает каталог после истечения срока или recovery.
+
+Каждый apply создаёт случайный новый importId, пишет ERP с majority, перечитывает
+и сравнивает весь snapshot. Затем ensureProductCard с majority создаёт только
+новые draft-only карточки; существующие ID/slug/content/category/media/revision
+не меняются. После повторной проверки индексов/checksum одна CAS сохраняет
+activeImportId/previousImportId/activeJobId/switchedAt/catalogVersion и pending
+invalidation. Job result сохраняет activeImportId/appliedAt/catalogVersion/invalidation.
+Исчезнувшие товары остаются карточками, ERP presence определяется новым snapshot;
+возврат использует прежние ID/URL. Старые snapshots не удаляются.
+
+Ошибка до switch оставляет прежний активный ERP; возможны неактивные ERP rows,
+identifier reservations и невидимые публике draft placeholders. Ошибка/неоднозначный
+ответ во время switch либо после него оставляет applying для recovery, без слепого
+повтора и преждевременного failed. SIGKILL до switch даёт IMPORT_APPLY_INTERRUPTED;
+после switch recovery восстанавливает applied по state. Это не ERP rollback:
+отдельного rollback endpoint здесь нет; контент ни в apply, ни в recovery не откатывается.
 
 ## Диагностика и эксплуатация
 
@@ -147,6 +187,10 @@ Mongo lease не координирует внешние CLI writers и не я�
 
 `test/import-jobs.test.cjs`: bounded validation/DTO, реальный parser thread/abort.
 `test/import-report.test.cjs`: fixture diff, missing/zero, shrink warning, apply guard.
+`test/import-apply.integration.test.cjs`: отдельный standalone Mongo, два jobs и
+double click, три snapshot/disappear/return, неизменность ручного контента и URL,
+checksum/count/schema/index guards, heartbeat/fencing, fault injection и реальный
+SIGKILL до/после switch, ambiguous DB response и replay старого результата.
 `test/admin-import-jobs.test.cjs`: staff/CSRF, GET/report/review/cancel и приватность ошибок.
 `test/import-worker.integration.test.cjs`: только отдельный временный standalone
 mongod при MONGOD_BINARY, без .env/MONGO_URI; два executor, heartbeat, fencing,

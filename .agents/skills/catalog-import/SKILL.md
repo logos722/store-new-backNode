@@ -93,9 +93,15 @@ GET/history/cancel, main-only opt-in IMPORT_WORKER_ENABLED, global Mongo lease �
 fencing job writes; archive checksum/re-extraction per attempt, parser thread с abort.
 AC-08: durable report items/prepared rows, base/version, actor review и recalculate —
 в том же [потоке](../../import-jobs.md). canApply — динамическое предусловие для actor,
-не разрешение обходить AC-09. Apply обязан под общим executor lease повторить
-assertReviewedReport/checksum и CAS switch по baseImportId; catalog_state recovery
-выполняется до нового switch. Не применять rows orphan/старой reportVersion.
+не разрешение обходить AC-09. AC-09 реализует POST apply: под общим executor lease
+повторяет assertReviewedReport/checksum, проверяет rows/count/unique indexes и CAS
+switch по baseImportId. catalog_state recovery выполняется до нового switch;
+монотонный import_leases.fence закреплён в самом switch document с server-time
+deadline. Не удалять/reset lease sequence при живых writers. Новый importId каждой
+попытки, majority ERP и draft-only setOnInsert сохраняют контент/URL. Повтор applied
+читает job result даже после следующих switches. Не применять rows orphan/старой
+reportVersion, не включать persistent reader автоматически. Invalidation остаётся
+pending (AC-20), старые snapshots/placeholder cards сохраняются для AC-22/23.
 Не удаляй файлы cancelled/orphan jobs автоматически: retention/host lock — AC-22,
 production delivery — [AC-21](../../upload-infrastructure.md). Перед внешними
 maintenance writers останови все workers. Production writers не включать до

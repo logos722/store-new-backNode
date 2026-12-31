@@ -17,7 +17,7 @@ async function checksumArchive(file, maxBytes, signal) {
   return hash.digest('hex');
 }
 
-async function prepareImport(job, {limits, priceTypeId, signal}) {
+async function verifyImportArchive(job, {limits, signal}) {
   signal.throwIfAborted();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(job.storageKey)) {
     throw importError('IMPORT_INPUT_INVALID');
@@ -32,6 +32,12 @@ async function prepareImport(job, {limits, priceTypeId, signal}) {
   if (await checksumArchive(archive, limits.archiveBytes, signal) !== job.archiveChecksum) {
     throw importError('IMPORT_CHECKSUM_MISMATCH');
   }
+  return archive;
+}
+
+async function prepareImport(job, {limits, priceTypeId, signal}) {
+  const archive = await verifyImportArchive(job, {limits, signal});
+  const directory = path.dirname(archive);
   // Each attempt owns its scratch path. A fenced-out worker never overwrites
   // another attempt or a shared prepared/report artifact.
   const scratch = await fs.mkdtemp(path.join(directory, 'prepare-'));
@@ -74,4 +80,4 @@ function parseInThread(input, signal) {
   });
 }
 
-module.exports = {prepareImport, parseInThread};
+module.exports = {prepareImport, parseInThread, verifyImportArchive};

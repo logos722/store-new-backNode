@@ -25,7 +25,7 @@ async function reserveIdentifier(identifier, externalId) {
   try {
     const reservation = await CatalogIdentifier.findOneAndUpdate(
       {_id: identifier}, {$setOnInsert: {externalId}},
-      {upsert: true, returnDocument: 'after', runValidators: true},
+      {upsert: true, returnDocument: 'after', runValidators: true, writeConcern: {w: 'majority'}},
     ).lean();
     return reservation.externalId === externalId;
   } catch (error) {
@@ -65,7 +65,7 @@ async function ensureProductCard({externalId, sourceName, actor}) {
       // Only setOnInsert: retries and concurrent imports cannot overwrite editorial content.
       return await ProductCard.findOneAndUpdate(
         {externalId}, {$setOnInsert: card.toObject()},
-        {upsert: true, returnDocument: 'after', runValidators: true},
+        {upsert: true, returnDocument: 'after', runValidators: true, writeConcern: {w: 'majority'}},
       ).lean();
     } catch (error) {
       if (error.code !== 11000) throw error;

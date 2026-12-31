@@ -36,7 +36,7 @@ flowchart LR
 | GET /api/catalog-tree, /api/catalog-filters/:categoryId | Общий pinned reader | [AC-04](catalog-references.md); до persistent cutover 503 |
 | /api/admin/categories, /api/admin/attribute-definitions | Staff/CSRF → reference service → CAS registry | [AC-04](catalog-references.md); reference/draft write gate |
 | /api/admin/products, /:externalId, /:externalId/preview, /:externalId/publish | Staff/CSRF → editor/storage → draft/published CAS | [AC-12](catalog-editor.md); общий reference gate, protected preview и durable publication intent |
-| POST/GET /api/admin/imports, GET /:id, /:id/report, POST /:id/cancel, /:id/review, /:id/recalculate | Staff/CSRF → private upload/ImportJob/report items → leased worker | [Upload](import-uploads.md), [AC-07/08 lifecycle и отчёт](import-jobs.md); apply — AC-09 |
+| POST/GET /api/admin/imports, GET /:id, /:id/report, POST /:id/cancel, /:id/review, /:id/recalculate, /:id/apply | Staff/CSRF → private upload/ImportJob/report items → общий executor lease | [Upload](import-uploads.md), [AC-07/08/09 lifecycle, отчёт и apply/recovery](import-jobs.md) |
 | GET /api/catalog/:category | catalog controller → общий catalog reader | Legacy `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,limit,totalPages,total}` |
 | GET /api/product | product.getAll → общий catalog reader | Bounded public array, page/limit и metadata headers; использование frontend не найдено |
 | GET /api/product/:id | product.getById | externalId **или** slug; stock=quantity, characteristics частично отсутствуют в схеме |
@@ -107,7 +107,11 @@ AC-06 добавляет [приватный upload 7z](import-uploads.md): ог
 [устойчивую подготовку](import-jobs.md): opt-in main worker, global Mongo lease,
 heartbeat/fencing, parser thread, restart/shutdown и post-switch recovery primitive,
 историю/GET/cancel. AC-08 сохраняет построчный diff/prepared rows, base/version,
-review actor и stale/recalculate, не меняя публичный каталог. Apply — AC-09.
+review actor и stale/recalculate, не меняя публичный каталог. AC-09 добавляет apply:
+проверенный immutable ERP snapshot → новые draft-only карточки → fenced CAS указателя
+по baseImportId → durable job result. Общий lease и монотонный fence защищают switch,
+recovery завершается до следующего применения; старый applied повторяется по job.
+Контент и прежние ERP snapshots сохраняются; invalidation остаётся pending для AC-20.
 [AC-21](upload-infrastructure.md) поставляет utility/mounts/Nginx и preflight.
 До настройки upload закрыт 503; production writers ждут backup AC-22,
 worker по умолчанию выключен.
