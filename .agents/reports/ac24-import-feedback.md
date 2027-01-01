@@ -3,7 +3,8 @@
 Пользователь подтвердил applied задания f3b8d020-b606-4306-82a7-b10b58ee2679:
 556/556, invalidation complete. Это evidence пользователя; повторный импорт в
 production в рамках исправлений не запускался. Исправления находятся в ветках
-`fix/ac24-import-feedback` backend и frontend, выкладка ещё требуется.
+`fix/ac24-import-feedback` backend и frontend. На момент локальной проверки
+выкладка ожидалась; её последующее подтверждение приведено в конце отчёта.
 
 ## Изменения
 
@@ -60,3 +61,23 @@ catalog-freshness fixture не реализован и отвечает 404, ч�
 Проверки не подтверждают production HTTPS/Nginx, Linux-specific symlink execution
 или фактическую задержку после будущей выкладки. Секреты staff-сессии не используются
 и не сохраняются в артефактах.
+
+## Production-выкладка, 01.01.2027
+
+Пользователь подтвердил установку frontend, применение исправлений и загрузку
+следующего архива примерно за 5 секунд. Это время upload по наблюдению пользователя,
+не полный цикл подготовки/review/apply и не независимый серверный benchmark.
+
+Агент проверил через GitHub connector успешные check/publish/deploy:
+
+- Backend merge commit `44095df0802bb5427da1347423d0287886b678c6`,
+  [run 53149176006](https://github.com/logos722/store-new-backNode/actions/runs/53149176006).
+- Frontend merge commit `c7855c6b51c05615f7daeb1e3fea6a71900c64ba`,
+  [run 53149857752](https://github.com/logos722/store-new/actions/runs/53149857752).
+
+Независимые read-only production проверки на 14:33 UTC (17:33 MSK): health/ready,
+catalog-tree, catalog page и sitemap = 200; anonymous admin/me = 401.
+556 уникальных товаров, 20 категорий, у всех 35 price=null canPurchase=false;
+все товарные URL есть в sitemap, 20/20 проверенных изображений доступны.
+Текущие container digests в этой сессии root-inspect не проверялись; успешные
+CI deploy jobs и публичный HTTP evidence не подменяют такую сверку.

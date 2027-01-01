@@ -171,3 +171,58 @@ sitemap, все 20 изображений первой страницы загр
 Основной переход каталога открыт. Следующие самостоятельные проверки: staff HTTPS
 доступ/первый реальный импорт, доставка alerts/уведомлений и полный rebuild VPS RTO.
 Этот результат не выдаётся за прохождение перечисленных непроверенных сценариев.
+
+## Завершение перехода и production-проверка, 01.01.2027
+
+После открытия пользователь создал staff-аккаунт и подтвердил вход в админку.
+Первый реальный импорт f3b8d020-b606-4306-82a7-b10b58ee2679 дошёл до applied,
+556/556 и invalidation complete по предоставленному пользователем отчёту.
+После исправления upload/report UX оба release pipeline прошли check/publish/deploy:
+
+- [Backend run 53149176006](https://github.com/logos722/store-new-backNode/actions/runs/53149176006),
+  merge commit `44095df0802bb5427da1347423d0287886b678c6`.
+- [Frontend run 53149857752](https://github.com/logos722/store-new/actions/runs/53149857752),
+  merge commit `c7855c6b51c05615f7daeb1e3fea6a71900c64ba`.
+
+Пользователь подтвердил применение визуальных исправлений и загрузку следующего
+архива за 5 секунд. Это пользовательский замер upload, не всего import/apply.
+Последний upload сам по себе не доказывает применение именно нового задания.
+
+Агент выполнил независимый read-only HTTP smoke в 14:33 UTC / 17:33 MSK:
+
+- /health/ready, /api/catalog-tree, /catalog/PVC, /sitemap.xml — 200;
+  anonymous /api/admin/me — 401.
+- 556 уникальных product IDs при последовательном чтении шести страниц
+  /api/product с неизменной версией. Дерево содержит 20 категорий.
+- Все 35 price=null имеют canPurchase=false. Все 556 URL найдены в sitemap.
+- HEAD 20 изображений первых товаров успешен, внешние image origins не использовались.
+- Публичная catalogVersion:
+  `["cd5b7cbd-a03b-4d01-b868-e34175b273b5","migration-production-copy-20261231","publication:556"]`.
+- gelion-backup.timer — active/enabled по независимой SSH-проверке.
+  Новый backup-success marker недоступен операторскому пользователю; его время
+  и новый post-import snapshot в этой сессии не подтверждены.
+
+Безопасный аудит backend.env подтверждает compose_valid=true, runtime без
+расхождений с resolved Compose, reader=persistent, worker=true и healthy backend;
+секреты не выводились. Есть дубли шести SMTP/email переменных, пустых активных
+значений нет. Чистка env пока не выполнялась. Фактические container digests
+последней выкладки через root-inspect не сверялись.
+
+Миграция каталога, открытие API и запуск staff import завершены. Перезапуск
+initial migration или возврат старого dump не нужны. Старые разделы этого документа
+сохраняют промежуточное состояние, а не текущие блокеры переключения.
+
+Отдельно остаются эксплуатационные проверки: реальная доставка order/alert email,
+полный rebuild VPS/RTO, длительное наблюдение и свежая внешняя копия после импорта.
+Предыдущий downloaded-copy restore с source manifest остаётся подтверждённым
+evidence; он не доказывает новый post-import snapshot. Production order, письмо,
+restore поверх рабочей БД и дополнительный ERP apply здесь не запускались.
+GitHub #67 уже closed/completed владельцем; агент его статус не менял.
+
+Вопрос конфигурации аналитики отложен по решению пользователя. В текущих исходниках
+frontend ANALYTICS_ENABLED/IDs передаются GitHub Variables через build args,
+ANALYTICS_REQUIRE_CONSENT объявлен в Dockerfile, но не используется кодом;
+WEB_VITALS_ENABLED=false не отключает enabled=true в production из-за условия OR.
+GOOGLE_SITE_VERIFICATION/YANDEX_VERIFICATION не передаются ни build args, ни
+Compose; соответствующих verification meta нет в проверенном catalog HTML.
+Это отдельная задача конфигурации, не изменение потока миграции.
