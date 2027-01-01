@@ -23,8 +23,8 @@ test('real 7z: XML-only, nested photos, budgets, corrupt/foreign/encrypted archi
     };
     const limits = {executable, files: 10000, extractedBytes: 300 * 1024 ** 2, reserveBytes: 1};
     let outputId = 0;
-    const extract = (archive, overrides = {}, signal = new AbortController().signal) =>
-      extractArchive(archive, path.join(root, `out-${++outputId}`), {...limits, ...overrides}, signal);
+    const extract = (archive, overrides = {}, signal = new AbortController().signal, options = {}) =>
+      extractArchive(archive, path.join(root, `out-${++outputId}`), {...limits, ...overrides}, signal, options);
     const valid = make('valid');
     const report = await extract(valid);
     assert.equal(report.files, 2);
@@ -44,6 +44,21 @@ test('real 7z: XML-only, nested photos, budgets, corrupt/foreign/encrypted archi
     await fs.mkdir(path.join(source, 'import_files/nested'), {recursive: true});
     await fs.writeFile(path.join(source, 'import_files/nested/photo.jpg'), 'fixture-photo');
     assert.equal((await extract(make('photos'))).files, 3);
+    await t.test('ERP mode extracts only XML while validating and budgeting every photo', async () => {
+      const archive = make('xml-only-photos');
+      const xmlOnly = {xmlOnly: true};
+      const result = await extract(archive, {}, new AbortController().signal, xmlOnly);
+      assert.equal(result.files, 3); // Complete manifest metadata, not only selected members.
+      assert.deepEqual((await fs.readdir(path.join(root, `out-${outputId}`))).sort(), ['import.xml', 'offers.xml']);
+      const xmlBytes = (await fs.stat(path.join(source, 'import.xml'))).size +
+        (await fs.stat(path.join(source, 'offers.xml'))).size;
+      await assert.rejects(extract(archive, {extractedBytes: xmlBytes}, new AbortController().signal, xmlOnly),
+        {code: 'IMPORT_LIMIT_EXCEEDED'});
+      await fs.writeFile(path.join(source, 'unexpected.txt'), 'unsafe');
+      await assert.rejects(extract(make('xml-only-unsafe'), {}, new AbortController().signal, xmlOnly),
+        {code: 'IMPORT_UNEXPECTED_FILE'});
+      await fs.unlink(path.join(source, 'unexpected.txt'));
+    });
     await t.test('1cbitrix layout extracts its own XML/media and rejects mixed roots', async () => {
       await fs.mkdir(path.join(source, '1cbitrix'));
       for (const name of ['import.xml', 'offers.xml', 'import_files']) {
@@ -57,12 +72,17 @@ test('real 7z: XML-only, nested photos, budgets, corrupt/foreign/encrypted archi
       assert.equal(await fs.readFile(path.join(output, result.root, 'import.xml'), 'utf8'),
         await fs.readFile(path.join(source, '1cbitrix/import.xml'), 'utf8'));
       assert.equal(await fs.readFile(path.join(output, result.root, 'import_files/nested/photo.jpg'), 'utf8'), 'fixture-photo');
+      const xmlResult = await extract(wrapped, {}, new AbortController().signal, {xmlOnly: true});
+      assert.deepEqual((await fs.readdir(path.join(root, `out-${outputId}`, xmlResult.root))).sort(),
+        ['import.xml', 'offers.xml']);
       await fs.copyFile(path.join(source, '1cbitrix/import.xml'), path.join(source, 'import.xml'));
       await assert.rejects(extract(make('mixed')), {code: 'IMPORT_AMBIGUOUS_ROOT'});
       await fs.unlink(path.join(source, 'import.xml'));
       if (process.platform !== 'win32') {
         await fs.symlink('../../outside', path.join(source, '1cbitrix/import_files/link'));
         await assert.rejects(extract(make('wrapped-link', ['.'], ['-snl'])), {code: 'IMPORT_UNSAFE_ENTRY'});
+        await assert.rejects(extract(make('wrapped-link-xml', ['.'], ['-snl']), {},
+          new AbortController().signal, {xmlOnly: true}), {code: 'IMPORT_UNSAFE_ENTRY'});
         await fs.unlink(path.join(source, '1cbitrix/import_files/link'));
       }
       for (const name of ['import.xml', 'offers.xml', 'import_files']) {

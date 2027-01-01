@@ -28,12 +28,16 @@ recalculate; canApply у них false.
 
 GET `/imports/:id/report` принимает только page/limit с общими лимитами.
 Возвращает envelope admin v1 с summary new/changed/missing/unchanged/errors/warnings,
-items `{externalId,change,fields:[{name,before,after}],issues}` и metadata:
+items `{externalId,name,change,fields:[{name,before,after}],issues}` и metadata:
 reportVersion, baseImportId, stale, canApply, previousCount, preparedCount,
 reductionPercent. Сравниваются sourceName/article/price/priceTypeId/currency/
 quantity/unit/unitCode/groupId. Нулевые price/quantity остаются 0; отсутствующие
 значения — null. Ошибочная выгрузка даёт validation items без ложного mass missing.
 В issue только severity/code/field/file/index, без raw XML/parser messages.
+name берётся из входящего sourceName либо из предыдущего ERP для отсутствующего
+товара; старые отчёты используют сохранённую row или diff sourceName. GET job/list
+добавляет createdByName и history.actorName одним запросом `_id name` к staff_accounts;
+исходные ID сохраняются, отсутствующие аккаунты дают null вместо имени.
 Report доступен также у failed job с ERP validation errors. До отчёта — 409 INVALID_STATE.
 
 Worker под общим executor lease читает pinned activeImportId и immutable ProductErp.

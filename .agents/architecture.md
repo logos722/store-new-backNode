@@ -109,8 +109,10 @@ public/preview возвращают PRICE_MISSING и запрещают новы
 
 AC-06 добавляет [приватный upload 7z](import-uploads.md): оглавление и фактические
 квоты, cleanup до DB insert, checksum и uploaded job. Общий extractor поддерживает
-два XML в корне либо внутри `1cbitrix/`, выбирая единственный root по manifest;
-worker использует тот же root при каждой повторной подготовке. AC-07 добавляет
+два XML в корне либо внутри `1cbitrix/`, выбирая единственный root по manifest.
+upload и worker извлекают только XML после проверки всех entries и общих квот.
+Это исключает повторную распаковку каждого фото solid-архива; gallery импорт ERP не меняет.
+Worker использует тот же root при каждой повторной подготовке. AC-07 добавляет
 [устойчивую подготовку](import-jobs.md): opt-in main worker, global Mongo lease,
 heartbeat/fencing, parser thread, restart/shutdown и post-switch recovery primitive,
 историю/GET/cancel. AC-08 сохраняет построчный diff/prepared rows, base/version,
@@ -232,8 +234,24 @@ GitHub monitor — опциональный внешний health/TLS check с �
 Для скачанного restic tar есть отдельный `restore-downloaded-backup.sh`: проверка
 извлечённого offline repository, новый Mongo/app и HTTP/hash drill; source manifest
 обязателен для заявления исходной полноты AC-22, legacy копии имеют явные ограничения.
+Обновление старого VPS выполняет `upgrade-backup.sh` по runbook: проверка baseline,
+добавление writer lock без смены image, откат конфигурации при ошибке установки и
+первый полный backup. Timer остаётся выключенным до restore скачанной новой копии.
+Перед production migration `prepare-catalog-cutover.sh` выполняет read-only plan/config
+preflight на текущем backend; offline apply wrapper и reader switch — отдельный этап.
+Этот этап выполняет `catalog-cutover.sh`: fresh backup, оба locks, offline migrate/
+verify, persistent reader и HTTP smoke. Успех сохраняет maintenance/worker=false;
+продолжение journal допускается только через явный resume того же private work.
 
 ## Карта влияния изменений
+
+После frontend acceptance open-catalog.sh активирует import worker и открывает API
+с сохранением current persistent reader/data. Неудачное открытие восстанавливает
+только worker configuration и maintenance; DB/files не возвращаются из старого dump.
+
+Frontend release во время maintenance проверяется по loopback health и ожидаемому
+публичному API 503. Backend release в maintenance блокируется; публичные внешние
+проверки сохраняются для обычного deploy. Helpers/rollback описаны в runbook.
 
 | Изменение | Что сверять вместе |
 | --- | --- |

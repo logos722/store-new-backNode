@@ -2,7 +2,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {compareErp, shrinkThreshold, assertReviewedReport, reviewImport, recalculateImport,
   getImportReport} = require('../services/import-report');
-const {ImportJob} = require('../models/catalog-storage.model');
+const {ImportJob, ImportReportItem, CatalogState} = require('../models/catalog-storage.model');
 
 const row = (externalId, fields = {}) => ({externalId, sourceName: 'ERP name', article: null,
   price: 10, priceTypeId: 'retail', currency: 'RUB', quantity: 5, unit: 'шт', unitCode: '796', groupId: null, ...fields});
@@ -19,6 +19,9 @@ test('ERP diff covers new/missing/unchanged and every source field; zero remains
     {name: 'quantity', before: null, after: 0});
   assert.equal(report.items.find(item => item.externalId === 'changed').fields.length, 8);
   assert.equal(report.items.find(item => item.externalId === 'same').fields.length, 0);
+  assert.equal(report.items.find(item => item.externalId === 'changed').name, 'Renamed');
+  assert.equal(report.items.find(item => item.externalId === 'gone').name, 'ERP name');
+  assert.equal(report.items.find(item => item.externalId === 'same').name, 'ERP name');
   assert.deepEqual(previous[0], row('gone', {price: 0, quantity: 0}));
 });
 
@@ -27,8 +30,34 @@ test('invalid exports expose safe issues rather than a misleading empty applicab
     externalId: 'a', field: 'price', message: '/private/raw XML'}], 10);
   assert.equal(report.summary.errors, 1);
   assert.equal(report.summary.missing, 0);
+  assert.equal(report.items[0].name, 'ERP name');
   assert.equal(report.reductionPercent, null);
   assert.doesNotMatch(JSON.stringify(report), /private|raw XML/);
+});
+
+test('invalid new products retain their bounded source name in validation reports', () => {
+  const report = compareErp([], [], [{externalId: 'new', sourceName: 'Новый товар',
+    severity: 'error', code: 'INVALID_NUMBER', field: 'price'}]);
+  assert.equal(report.items[0].name, 'Новый товар');
+  assert.equal(report.summary.errors, 1);
+});
+
+test('old report pages obtain names from stored ERP rows or source-name diff without exposing raw rows', async t => {
+  const entries = [
+    {item: {externalId: 'same', fields: []}, row: {sourceName: 'Товар из строки', private: 'hidden'}},
+    {item: {externalId: 'missing', fields: [{name: 'sourceName', before: 'Старый товар', after: null}]}},
+    {item: {externalId: 'new', name: 'Сохранённое имя', fields: []}, row: {sourceName: 'Other'}},
+  ];
+  t.mock.method(ImportJob, 'findOne', () => ({lean: async () => ({_id: 'job', state: 'applied',
+    reportVersion: 'version', baseImportId: null, report: {total: 3, summary: {errors: 0}}})}));
+  t.mock.method(CatalogState, 'findOne', () => ({lean: async () => null}));
+  t.mock.method(ImportReportItem, 'find', () => {
+    const query = {sort: () => query, skip: () => query, limit: () => query, lean: async () => entries};
+    return query;
+  });
+  const report = await getImportReport('job', {}, 'staff');
+  assert.deepEqual(report.items.map(item => item.name), ['Товар из строки', 'Старый товар', 'Сохранённое имя']);
+  assert.doesNotMatch(JSON.stringify(report), /hidden|private|"row"/);
 });
 
 test('catalog reduction is visible with optional configured warning and no arbitrary blocking threshold', () => {

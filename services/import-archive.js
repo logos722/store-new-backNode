@@ -177,7 +177,7 @@ async function verifyExtracted(directory, manifest) {
   if (expected.size) throw importError('IMPORT_INVALID');
 }
 
-async function extractArchive(archive, directory, limits, signal) {
+async function extractArchive(archive, directory, limits, signal, {xmlOnly = false} = {}) {
   const handle = await fsp.open(archive, 'r');
   try {
     const header = Buffer.alloc(6);
@@ -188,9 +188,19 @@ async function extractArchive(archive, directory, limits, signal) {
   const listing = await runArchive(limits.executable, ['l', '-slt', '-ba', ...common, '--', archive],
     {signal, maxBytes: Math.min(16 * 1024 ** 2, limits.files * 2048)});
   const manifest = archiveManifest(listing, limits);
+  // Validate every member and the complete expanded budget before selecting XML.
+  // ERP import does not consume archive photos; spawning 7z for each solid member
+  // repeatedly decompresses the same blocks and delays both upload and preparation.
+  const prefix = manifest.root ? manifest.root + '/' : '';
+  const selected = xmlOnly ? {
+    ...manifest,
+    entries: manifest.entries.filter(entry =>
+      entry.name === prefix + 'import.xml' || entry.name === prefix + 'offers.xml' ||
+      entry.directory && entry.name === manifest.root),
+  } : manifest;
   await requireDisk(path.dirname(directory), manifest.total, limits.reserveBytes);
   await fsp.mkdir(directory, {mode: 0o700});
-  for (const entry of manifest.entries) {
+  for (const entry of selected.entries) {
     signal.throwIfAborted();
     const destination = path.join(directory, entry.name);
     if (entry.directory) {
@@ -207,7 +217,7 @@ async function extractArchive(archive, directory, limits, signal) {
       {signal, output, maxBytes: entry.size});
     if (bytes !== entry.size) throw importError('IMPORT_INVALID');
   }
-  await verifyExtracted(directory, manifest);
+  await verifyExtracted(directory, selected);
   return {files: manifest.entries.filter(entry => !entry.directory).length, bytes: manifest.total, root: manifest.root};
 }
 

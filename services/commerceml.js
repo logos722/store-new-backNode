@@ -244,6 +244,10 @@ function validateCommerceMl(catalogData, offersData, {priceTypeId} = {}) {
     }
   }
   const valid = !issues.some(entry => entry.severity === 'error');
+  for (const entry of issues) {
+    const name = productMap.get(entry.externalId)?.entry.Наименование;
+    if (typeof name === 'string' && name.trim() && name.length <= 300) entry.sourceName = name.trim();
+  }
   // A partial set must never look like an applicable snapshot to a caller.
   return {valid, rows: valid ? rows : [], issues};
 }

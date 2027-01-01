@@ -49,6 +49,27 @@ uploads/media; AC-22 добавляет [полный backup/maintenance](../../
 
 ## Проверка
 
+Финальное открытие после frontend acceptance: open-catalog.sh по runbook включает
+worker через атомарный env patch под host/writer locks и снимает maintenance только
+после runtime/HTTP проверок. Ошибка возвращает worker=false и закрытый API,
+данные/reader не откатываются. Оператор вводит sudo пароль только в терминале.
+
+При maintenance разрешён только frontend deploy: internal health/readiness/categories
+и ожидаемый public API 503; frontend rollback не снимает maintenance. Backend deploy
+в maintenance запрещён. Установщик configure-maintenance-deploy.sh по runbook
+обновляет только deploy helper, после чего повторяется failed deploy job.
+
+Production migration: `catalog-cutover.sh --apply`/`--resume WORK` по AC-24 runbook,
+только после отдельного решения. Полный backup, host/writer locks, TTL recovery,
+env delta, pinned image/plan/source и fail-closed maintenance; после успеха API
+остаётся закрытым, import worker off до frontend приёмки/открытия.
+
+Существующий VPS без writer lock: [upgrade-backup.sh](../../../deploy/bin/upgrade-backup.sh)
+по разделу AC-22 runbook проверяет baseline/Compose delta, сохраняет старые версии,
+пересоздаёт backend с тем же image и запускает первый полный backup. Нужен sudo
+оператора. Timer не включается до проверки восстановления скачанной новой копии;
+старый установленный restore-drill этим установщиком не обновляется.
+
 Скачанную на ПК копию проверяет отдельный `deploy/bin/restore-downloaded-backup.sh`
 по [runbook](../../../deploy/RUNBOOK.md#проверка-скачанного-на-пк-restic-repository).
 Сначала сверить SHA-256 и staging hashes, затем sudo в терминале оператора.

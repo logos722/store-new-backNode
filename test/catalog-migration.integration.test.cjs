@@ -127,12 +127,47 @@ test('AC-23 isolated migration: collision gates, crash recovery, rerun, HTTP and
     assert.equal((await inspectMigration(db, plan, roots)).report.currencyFallbacks, 1);
     await assert.rejects(catalog.createConfiguredCatalogReader({CATALOG_READER_MODE: 'persistent'}).pin(), {code: 'CATALOG_UNAVAILABLE'});
   });
+  await t.test('server cutover preflight reports only configuration names and never changes data', async () => {
+    const auditRoots = {...roots, xml: path.join(temporary, 'xml'), uploads: path.join(temporary, 'uploads')};
+    await fs.mkdir(auditRoots.uploads);
+    const {inspectCutover} = require('../deploy/checks/catalog-cutover-probe.cjs');
+    const before = await createManifest(db, auditRoots);
+    const options = {roots: auditRoots, expectedPlanHash: fingerprint(plan),
+      archiver: process.env.TEST_7Z_PATH || path.join(temporary, 'absent-archiver'),
+      env: {IMPORT_WORKER_ENABLED: 'false', MONGO_URI: 'SENSITIVE_URI_MUST_NOT_LEAK', JWT_SECRET: 'SENSITIVE_SECRET'}};
+    const result = await inspectCutover(db, plan, options);
+    assert.equal(result.preflight, 'passed');
+    assert.equal(result.products, 2);
+    assert.equal(result.categories, 2);
+    assert.equal(result.sourceUnchanged, true);
+    assert.equal(result.configuration.readerMode, 'legacy');
+    assert.equal(result.configuration.workerEnabled, false);
+    assert.deepEqual(result.configuration.missingOrDifferent,
+      ['IMPORT_UPLOAD_ROOT', 'IMPORT_7Z_PATH', 'MEDIA_ROOT', 'COMMERCE_ML_PRICE_TYPE_ID']);
+    assert.equal(result.configuration.archiverAvailable, Boolean(process.env.TEST_7Z_PATH));
+    assert.equal(result.proposed.COMMERCE_ML_PRICE_TYPE_ID, plan.priceTypeId);
+    assert.ok(!JSON.stringify(result).includes('SENSITIVE_'));
+    await assert.rejects(inspectCutover(db, {...plan, id: 'unapproved'}, options), /UNAPPROVED_MIGRATION_PLAN/);
+    assert.deepEqual(await createManifest(db, auditRoots), before);
+  });
   await t.test('interruption before state switch is safe, retry preserves identity and both photos', async () => {
+    const {applyCutover} = require('../deploy/checks/catalog-cutover-runner.cjs');
+    const approval = {roots, expectedPlanHash: fingerprint(plan),
+      expectedSourceHash: (await inspectMigration(db, plan, roots)).report.sourceHash};
+    const before = await createManifest(db, roots);
+    await assert.rejects(applyCutover(db, plan, approval), /OFFLINE_MAINTENANCE_REQUIRED/);
+    await assert.rejects(applyCutover(db, plan, {...approval, offline: true, expectedSourceHash: '0'.repeat(64)}), /CATALOG_SOURCE_CHANGED/);
+    assert.deepEqual(await createManifest(db, roots), before);
     await assert.rejects(migrateCatalog(db, plan, roots, {offline: false, actor: 'test'}), {code: 'OFFLINE_MAINTENANCE_REQUIRED'});
     await assert.rejects(migrateCatalog(db, plan, roots, {offline: true, actor: 'test', afterProduct: () => {throw new Error('injected crash');}}), /injected crash/);
     assert.equal((await db.collection('catalog_state').findOne({_id: 'catalog'})).activeImportId, null);
     const first = await db.collection('products').findOne({externalId: 'legacy-a'});
-    const result = await migrateCatalog(db, plan, roots, {offline: true, actor: 'different-retry-actor'});
+    await db.collection('catalog_reference_write_lock').insertOne({_id: 'catalog', owner: {malformed: true}});
+    await assert.rejects(applyCutover(db, plan, {...approval, offline: true, resume: true}), /INVALID_REFERENCE_GATE/);
+    assert.deepEqual((await db.collection('catalog_reference_write_lock').findOne({_id: 'catalog'})).owner, {malformed: true});
+    await db.collection('catalog_reference_write_lock').updateOne({_id: 'catalog'}, {$set: {owner: 'dead-fixture-writer'}});
+    await assert.rejects(applyCutover(db, plan, {...approval, offline: true}), /REFERENCE_GATE_RECOVERY_REQUIRED/);
+    const result = await applyCutover(db, plan, {...approval, offline: true, resume: true});
     assert.equal(result.status, 'complete');
     const migrated = await db.collection('products').findOne({externalId: 'legacy-a'});
     assert.deepEqual(migrated, first);
@@ -165,12 +200,39 @@ test('AC-23 isolated migration: collision gates, crash recovery, rerun, HTTP and
   process.env.MEDIA_ROOT = roots.media;
   t.after(() => {delete process.env.MEDIA_ROOT;});
   const app = require('../app');
+  app.use('/images', require('express').static(roots.images));
   const http = app.listen(0, '127.0.0.1');
   await once(http, 'listening');
   t.after(() => new Promise(resolve => http.close(resolve)));
   const base = `http://127.0.0.1:${http.address().port}`;
   const json = async route => {const response = await fetch(base + route); assert.equal(response.status, 200, route); return response.json();};
   await t.test('real HTTP product/search/category/cart/order/media and sitemap source use migrated data', async () => {
+    const {verifyCutoverHttp} = require('../deploy/checks/catalog-cutover-runner.cjs');
+    const cutoverCheck = await verifyCutoverHttp(db, plan, {roots, origin: base, expectedPlanHash: fingerprint(plan),
+      expectedSourceHash: (await inspectMigration(db, plan, roots)).report.sourceHash});
+    assert.deepEqual(cutoverCheck, {status: 'verified', verified: 2, categories: 2, legacyImages: 2, media: 2});
+    const tree = await json('/api/catalog-tree');
+    let incorrectTree;
+    const faultyHttp = require('node:http').createServer((req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(req.url === '/health/ready' ? {} : {categories: incorrectTree}));
+    }).listen(0, '127.0.0.1');
+    await once(faultyHttp, 'listening');
+    try {
+      for (const corruption of ['duplicate', 'parent', 'slug', 'name', 'aliases', 'order', 'count']) {
+        incorrectTree = structuredClone(tree.categories);
+        if (corruption === 'duplicate') incorrectTree[1] = incorrectTree[0];
+        if (corruption === 'parent') incorrectTree[0].parentId = 'wrong-parent';
+        if (corruption === 'slug') incorrectTree[0].slug = 'wrong-slug';
+        if (corruption === 'name') incorrectTree[0].name = 'wrong-name';
+        if (corruption === 'aliases') incorrectTree[0].aliases = ['wrong-alias'];
+        if (corruption === 'order') incorrectTree.reverse();
+        if (corruption === 'count') incorrectTree[0].productCount++;
+        await assert.rejects(verifyCutoverHttp(db, plan, {roots, origin: `http://127.0.0.1:${faultyHttp.address().port}`,
+          expectedPlanHash: fingerprint(plan), expectedSourceHash: (await inspectMigration(db, plan, roots)).report.sourceHash}),
+        /CUTOVER_TREE_MISMATCH/, corruption);
+      }
+    } finally {await new Promise(resolve => faultyHttp.close(resolve));}
     const product = await json('/api/product/truba-old');
     assert.equal(product.id, 'legacy-a');
     assert.equal(product.availability, 'on_request');

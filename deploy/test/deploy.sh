@@ -11,7 +11,14 @@ cat >"$fixture/mock/docker" <<'SH'
 echo "$*" >>docker.calls
 if [[ $* == *'up -d'* && -f fail-update ]]; then rm fail-update; exit 1; fi
 SH
-printf '#!/bin/sh\nexit 0\n' >"$fixture/mock/curl"
+cat >"$fixture/mock/curl" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>curl.calls
+if [[ $* == *'127.0.0.1:5000/health/ready'* && -e fail-internal ]]; then exit 22; fi
+if [[ $* == *'%{http_code}'* ]]; then
+  if [[ -e public-open ]]; then printf 200; else printf 503; fi
+fi
+SH
 printf '#!/bin/sh\nexit 0\n' >"$fixture/mock/logger"
 chmod +x "$fixture/mock/"*
 old=$(printf a%.0s {1..64})
@@ -27,4 +34,22 @@ grep -q "BACKEND_IMAGE=.*$old" "$fixture/images.env"
 if bash "$fixture/bin/deploy.sh" mongo "sha256:$new"; then exit 1; fi
 if bash "$fixture/bin/deploy.sh" backend latest; then exit 1; fi
 if grep -q ' down' "$fixture/docker.calls"; then exit 1; fi
-echo 'Deploy success, service isolation, rollback and input validation passed'
+touch "$fixture/maintenance"
+count=$(wc -l <"$fixture/docker.calls")
+if bash "$fixture/bin/deploy.sh" backend "sha256:$new"; then exit 1; fi
+[[ $(wc -l <"$fixture/docker.calls") == "$count" ]]
+maintenance_image=$(printf c%.0s {1..64})
+bash "$fixture/bin/deploy.sh" frontend "sha256:$maintenance_image"
+[[ -f $fixture/maintenance ]]
+grep -q "FRONTEND_IMAGE=.*$maintenance_image" "$fixture/images.env"
+grep -q '127.0.0.1:3000/health' "$fixture/curl.calls"
+grep -q '127.0.0.1:5000/api/categories' "$fixture/curl.calls"
+for failure in fail-internal public-open; do
+  touch "$fixture/$failure"
+  if bash "$fixture/bin/deploy.sh" frontend "sha256:$new"; then exit 1; fi
+  [[ -f $fixture/maintenance ]]
+  grep -q "FRONTEND_IMAGE=.*$maintenance_image" "$fixture/images.env"
+  grep -q "BACKEND_IMAGE=.*$old" "$fixture/images.env"
+  rm "$fixture/$failure"
+done
+echo 'Deploy success, maintenance frontend/internal health, backend block and rollback validation passed'
