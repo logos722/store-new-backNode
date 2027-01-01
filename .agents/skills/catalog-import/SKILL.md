@@ -6,6 +6,13 @@ description: Изменять backend каталога, товара, поиск
 # Каталог и импорт
 
 AC-24: [приёмка и checklist запуска](../../reports/ac24-acceptance.md).
+Текущая [подготовка cutover](../../reports/ac24-cutover-preparation.md) отделена
+от исторического evidence. Read-only prepare-catalog-cutover.sh сверяет утверждённый
+план с production и показывает missing settings; migrateCatalog не вызывает.
+Отдельный `catalog-cutover.sh --apply` по runbook выполняет offline перенос с
+backup/обоими locks, фиксированными plan/source/image и HTTP verify, оставляя
+maintenance и worker=false. `--resume WORK` продолжает тот же journal; production
+применение и последующее открытие требуют отдельных решений владельца.
 `test/catalog-acceptance.integration.test.cjs` при MONGOD_BINARY/TEST_7Z_PATH
 проверяет полный HTTP import/edit/publish/repeat и 3000 rows/три staff sessions.
 Опциональный AC24_BROWSER_FRONTEND_ROOT запускает собранный Next на одноразовой
@@ -89,8 +96,11 @@ CLI и будущий admin worker используют `services/commerceml.js`
 priceTypeId обязателен. Для fixtures используй временный cwd с data/import.xml,
 offers.xml; public/images нужен только legacy replacement. Покрой singleton/array,
 optional fields, duplicate IDs, missing/zero/ambiguous price, offers и partial export.
-XML Картинка не входит в ERP rows и не управляет gallery. Legacy replacement
-отключён AC-22, включая проверку schema/image paths этого CLI-пути.
+XML Картинка не входит в ERP rows и не управляет gallery.
+Upload/worker извлекают только XML, проверяя весь manifest и общий expanded budget;
+общий extractor сохраняет полный default-режим. Не возвращай пофайловую распаковку
+всех изображений solid-архива в путь ERP: она повторно декомпрессирует одни блоки.
+Legacy replacement отключён AC-22, включая проверку schema/image paths этого CLI-пути.
 Решение 31.12.2026: отсутствующее/пустое или отрицательное количество → 0 с
 QUANTITY_MISSING/QUANTITY_NEGATIVE; отсутствующая цена → null с PRICE_MISSING.
 Не пропускай такую ERP row и не подставляй старую цену: published карточка остаётся,

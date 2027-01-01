@@ -43,7 +43,7 @@ async function prepareImport(job, {limits, priceTypeId, signal}) {
   const scratch = await fs.mkdtemp(path.join(directory, 'prepare-'));
   try {
     const extractedDirectory = path.join(scratch, 'extracted');
-    const extracted = await extractArchive(archive, extractedDirectory, limits, signal);
+    const extracted = await extractArchive(archive, extractedDirectory, limits, signal, {xmlOnly: true});
     if (await checksumArchive(archive, limits.archiveBytes, signal) !== job.archiveChecksum) {
       throw importError('IMPORT_CHECKSUM_MISMATCH');
     }

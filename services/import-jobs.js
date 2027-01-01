@@ -1,10 +1,12 @@
 const {ImportJob} = require('../models/catalog-storage.model');
 const {importError} = require('./import-limits');
+const {Staff} = require('../models/staff.model');
 
-function importJobDto(job, currentImportId, actor) {
+function importJobDto(job, currentImportId, actor, staffNames = new Map()) {
   return {
     id: job._id, state: job.state, revision: job.revision,
     createdAt: job.createdAt, createdBy: job.createdBy, updatedAt: job.updatedAt,
+    createdByName: staffNames.get(job.createdBy) ?? null,
     heartbeatAt: job.heartbeatAt ?? null,
     progress: {phase: job.state, processed: job.validation?.products ?? 0, total: job.validation?.products ?? null},
     baseImportId: job.baseImportId ?? null, reportVersion: job.reportVersion ?? null,
@@ -12,8 +14,20 @@ function importJobDto(job, currentImportId, actor) {
       require('./import-report').reportCanApply(job, currentImportId, actor) : false,
     error: job.errorCode ? {code: job.errorCode, message: 'Import processing failed'} : null,
     result: job.result ?? null,
-    history: (job.history || []).map(({state, at, actor, code}) => ({state, at, actor, code: code ?? null})),
+    history: (job.history || []).map(({state, at, actor, code}) => ({
+      state, at, actor, actorName: staffNames.get(actor) ?? null, code: code ?? null,
+    })),
   };
+}
+
+async function importStaffNames(jobs) {
+  const ids = [...new Set(jobs.flatMap(job =>
+    [job.createdBy, ...(job.history || []).map(entry => entry.actor)]))]
+    .filter(id => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id));
+  if (!ids.length) return new Map();
+  // One bounded projection for the page, including inactive historical authors.
+  const staff = await Staff.find({_id: {$in: ids}}).select('_id name').lean();
+  return new Map(staff.map(entry => [String(entry._id), entry.name]));
 }
 
 function importPagination(query) {
@@ -42,7 +56,7 @@ async function getImport(id, actor) {
   const job = await ImportJob.findOne({_id: importId(id), schemaVersion: 2}).lean();
   if (!job) throw importError('IMPORT_NOT_FOUND', 404);
   const current = job.reportVersion ? await require('./import-report').activeImportId() : undefined;
-  return importJobDto(job, current, actor);
+  return importJobDto(job, current, actor, await importStaffNames([job]));
 }
 
 async function listImports(query, actor) {
@@ -53,7 +67,8 @@ async function listImports(query, actor) {
     ImportJob.countDocuments(filter),
   ]);
   const current = jobs.some(job => job.reportVersion) ? await require('./import-report').activeImportId() : undefined;
-  return {contractVersion: 1, items: jobs.map(job => importJobDto(job, current, actor)),
+  const staffNames = await importStaffNames(jobs);
+  return {contractVersion: 1, items: jobs.map(job => importJobDto(job, current, actor, staffNames)),
     page, limit, total, totalPages: Math.ceil(total / limit)};
 }
 

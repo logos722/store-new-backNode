@@ -14,6 +14,17 @@ const offerNode = offers.match(/<Предложение>[\s\S]*?<\/Предло�
 const priceNode = offers.match(/<Цена>[\s\S]*?<\/Цена>/)[0];
 const remove = (xml, tag) => xml.replace(new RegExp('<' + tag + '(?:\\s[^>]*)?>[\\s\\S]*?</' + tag + '>'), '');
 
+test('invalid ERP keeps a valid product name for reports but never exposes an oversized name', async () => {
+  const invalidPrice = offers.replace('<ЦенаЗаЕдиницу>12.50</ЦенаЗаЕдиницу>',
+    '<ЦенаЗаЕдиницу>invalid</ЦенаЗаЕдиницу>');
+  const report = await parseCommerceMl(catalog, invalidPrice, options);
+  assert.equal(report.valid, false);
+  assert.deepEqual(report.rows, []);
+  assert.equal(report.issues.find(entry => entry.code === 'INVALID_NUMBER').sourceName, 'Тестовый товар');
+  const oversized = await parseCommerceMl(catalog.replace('Тестовый товар', 'x'.repeat(301)), offers, options);
+  assert.ok(oversized.issues.every(entry => entry.sourceName === undefined));
+});
+
 test('minimal singleton XML without classifier, article, groups or photos produces ERP rows only', async () => {
   const report = await parseCommerceMl(catalog, offers, options);
   assert.equal(report.valid, true);
@@ -22,6 +33,7 @@ test('minimal singleton XML without classifier, article, groups or photos produc
     unit: 'шт', unitCode: '796', groupId: null}]);
   assert.deepEqual(report.issues.map(issue => issue.code), ['ARTICLE_MISSING']);
   assert.equal(report.issues[0].index, 1);
+  assert.equal(report.issues[0].sourceName, report.rows[0].sourceName);
 });
 
 test('array products/offers join by exact ID and preserve zero, decimal comma and articles', async () => {

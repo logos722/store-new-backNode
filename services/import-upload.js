@@ -106,7 +106,7 @@ async function uploadImport(req, res, dependencies = {}) {
     const archive = path.join(directory, 'archive.7z');
     const metadata = await receiveArchive(req, archive, limits, controller.signal);
     const extracted = await (dependencies.extractArchive || extractArchive)(archive,
-      path.join(directory, 'extracted'), limits, controller.signal);
+      path.join(directory, 'extracted'), limits, controller.signal, {xmlOnly: true});
     controller.signal.throwIfAborted();
     const now = new Date();
     const job = {
@@ -124,7 +124,8 @@ async function uploadImport(req, res, dependencies = {}) {
     insertionStarted = true;
     await (dependencies.createJob || (value => ImportJob.create(value)))(job);
     committed = true;
-    return importJobDto(job);
+    return importJobDto(job, undefined, undefined,
+      new Map([[String(req.staff._id), req.staff.name]]));
   } finally {
     clearTimeout(timer);
     res.removeListener('close', disconnected);

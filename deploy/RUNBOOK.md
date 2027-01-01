@@ -181,7 +181,164 @@ Validate-only не обращается к Mongo/фото. `--replace-catalog` �
 архива через тот же review/apply, отдельно от rollback image. Старый applied job
 возвращает прежний результат и не переключает каталог повторно.
 
+## AC-24: открытие каталога после frontend приёмки
+
+После подтверждённого frontend release/браузерной проверки `open-catalog.sh`
+из нового `/home/gelion-admin/ac24-catalog-open-*` запускается оператором с sudo
+без аргументов. До sudo сверить hash самой проверенной локальной версии.
+Скрипт привязан к verified work `/opt/gelion-cutover.vpY2nU`, approved migration
+plan/source и текущим BE/FE digests. Требует active/enabled backup timer,
+maintenance, persistent reader, worker=false и отсутствие nonterminal import jobs.
+
+Под host lock сохраняет backend.env в новый root-only work, меняет только одну
+точную строку IMPORT_WORKER_ENABLED=false на true. Backend останавливается,
+получается exclusive writers.lock; env заменяется атомарно. После освобождения
+writer lock тот же backend image пересоздаётся с --pull never. Проверяются runtime
+settings/metadata, readiness и сохранённый public API 503; только затем снимается
+maintenance и проверяются public API 200 и frontend /catalog/PVC.
+При ошибке после stop API закрывается, backend останавливается, под writer lock
+восстанавливается прежний env и backend с worker=false. DB/files/reader не откатываются.
+Если recovery не удался, maintenance остаётся; смотреть private.log, не снимать
+защиту вручную. Таймер backup остаётся активным. После открытия отдельно проверить
+внешний магазин, импорт через staff UI и создание staff credentials оператором;
+тестовый production заказ/реальный email эта процедура не выполняет.
+Проверки: bash syntax, shellcheck, `bash deploy/test/open-catalog.sh` и maintenance suite.
+
+## AC-24: выпуск frontend при закрытом API
+
+Frontend deployment под maintenance проверяет loopback frontend health,
+backend readiness/categories и ожидаемый публичный `/api/categories=503`.
+Существующий public API 503 не означает неисправность frontend. При отказе любой
+внутренней проверки или случайном открытии API выполняется штатный rollback
+frontend; maintenance не снимается. Backend deployment в maintenance отклоняется
+до pull/config/container changes, чтобы не вмешиваться в migration recovery.
+Без maintenance остаются прежние внешние HTTPS health/API проверки.
+
+Для установленного старого deploy.sh подготовить новый приватный staging
+`/home/gelion-admin/ac24-deploy-maintenance-*` с LF deploy.sh и
+`deploy/bin/configure-maintenance-deploy.sh`. Installer закрепляет hashes payload,
+прежних deploy/common/Compose, требует maintenance, под host lock сохраняет прежний
+script в root-only work и атомарно заменяет только deploy.sh. Hash installer
+сверить с локальной проверенной версией перед sudo. Образы/env/maintenance не меняет.
+После установки повторить только failed GitHub deploy job. Откат helper при
+необходимости: под `/run/lock/gelion.lock` установить сохранённый deploy.sh.previous
+обратно с root:root/0755; не восстанавливать images.env вручную вместо штатного
+rollback сервиса. Fresh version изменяет только проверку deployment.
+Проверки: `bash deploy/test/deploy.sh`, `bash deploy/test/configure-maintenance-deploy.sh`,
+`bash deploy/test/maintenance.sh`, bash syntax и shellcheck.
+
+## AC-24: offline перенос под maintenance
+
+Требует отдельного решения о production migration после готового результата review.
+`deploy/bin/catalog-cutover.sh --apply` запускается оператором из нового
+`/home/gelion-admin/ac24-offline-cutover-*` (0700). Вместе нужны private plan.json,
+`deploy/checks/catalog-cutover-runner.cjs`, `deploy/checks/catalog-cutover-config.py`
+(0600). Сверить все локальные/remote hashes и SHA самого shell wrapper в команде
+перед sudo. Runner/config/plan pinned в shell; plan/source semantic fingerprints
+проверяются runner, текущие Compose/common/backup/image также закреплены.
+Новые runtime images/изменения rehearsal CLI не требуются.
+
+Под host lock сохраняются backend.env/images.env и resolved config. Допустима
+только delta IMPORT_UPLOAD_ROOT, IMPORT_7Z_PATH, MEDIA_ROOT, COMMERCE_ML_PRICE_TYPE_ID,
+CATALOG_READER_MODE=persistent, IMPORT_WORKER_ENABLED=false. Затем host lock
+освобождается на время штатного systemd backup, после возврата baseline сверяется
+заново; проверяются свежий success marker, snapshot timestamp/paths и полный manifest.
+Backup snapshot ID/прежний env остаются в root-only `/opt/gelion-cutover.*`.
+
+Под обоими locks backend остановлен, других catalog containers быть не должно;
+Mongo fsyncLock=false, TTL off на время offline migration. В одноразовом Compose
+runner entrypoint=node намеренно обходит shared lock, поскольку exclusive держит
+host wrapper. Все параметры/credentials берутся из текущего backend environment,
+код/план передаются через stdin, raw документы/URI не печатаются. Before-write check
+отклоняет изменения плана/source; migrate/verify сохраняют ID/slug/content/photos.
+TTL возвращается в исходное состояние до запуска backend. Env заменяется атомарно,
+тот же image запускается с persistent reader и выключенным import worker.
+HTTP проверяет ID/slug, дерево, unavailable prices, media и прежние images по hashes.
+
+**Успех не снимает maintenance и не включает import worker.** Сначала отдельно
+проверить frontend/его cache, затем согласовать открытие API и worker activation.
+Migration не создаёт тестовые заказы/письма; штатный notification worker при
+возврате backend работает как раньше. Не оставлять maintenance без наблюдения:
+публичный API закрыт, активный backup timer также не выполнит backup в maintenance.
+
+До migration-started при ошибке допускается возврат прежнего backend без изменения
+данных. После marker — backend остановлен, maintenance остаётся, никакого dump
+restore/legacy fallback. Для восстановления продолжить тем же проверенным wrapper:
+`sudo bash STAGE/catalog-cutover.sh --resume /opt/gelion-cutover.XXXXXX`.
+Он принимает только root-owned work 0700 с исходной копией/plan/env; секреты не
+переносить в staging. Имена старого helper проверяются по work label перед удалением.
+Только после stop/обоих locks и валидного source допускается owner-CAS recovery
+reference gate. Если pins/env/source/образ изменились, остановиться и разобрать
+причину. Resume поддерживает также SIGKILL после backup/maintenance до marker;
+любая ошибка resume сохраняет API закрытым. Если оставшийся Docker CLI удерживает
+host lock после SIGKILL родителя, сначала диагностировать/остановить принадлежащий
+этому work helper по его label; не удалять lock inode и не обходить flock.
+Чужую ошибку маскировать новым work или ручным pointer switch нельзя.
+
+Проверки: `python deploy/test/catalog-cutover-config.py`, Linux
+`bash deploy/test/catalog-cutover.sh`, `bash deploy/test/maintenance.sh`,
+`bash deploy/test/deploy.sh`, bash syntax/shellcheck и migration integration suite.
+
+## AC-24: read-only проверка перед переходом каталога
+
+До offline cutover wrapper запустить `deploy/bin/prepare-catalog-cutover.sh`.
+В новый `/home/gelion-admin/ac24-cutover-preflight-*` (0700) доставить этот script,
+`deploy/checks/catalog-cutover-probe.cjs` и приватный plan.json AC-23 (0600).
+Сверить каждый файл с локальными hashes; hash самого shell script проверить
+в операторской команде до `sudo bash STAGE/prepare-catalog-cutover.sh` без аргументов.
+В wrapper закреплены byte hashes plan/probe; semantic fingerprint проверяется
+в probe. При изменении probe обновлять pin только после проверок/ревью.
+
+Скрипт держит host lock, проверяет отсутствие maintenance, свежесть success marker
+до 24 часов и enabled/active backup timer. Backend не останавливает; запускает
+read-only inspectMigration с autoIndex/autoCreate=false через stdin текущего image.
+Программа и plan копируются в новый root-only каталог; credentials остаются в
+backend environment. Products/indexes/список коллекций и file roots сверяются
+до/после; конкурентное изменение означает отказ и необходимость новой проверки.
+Storage probe только читает access/stat и запускает `7z i`, не создаёт scratch.
+Report показывает counts/hashes, reader/worker flags, missing config names и
+предлагаемые несекретные значения. Ошибки/генерируемую программу не публиковать.
+Любая миграция, включение worker и переключение reader остаются отдельным шагом
+по [catalog-migration](../.agents/catalog-migration.md).
+
+Проверки: `bash -n`, shellcheck, Linux
+`bash deploy/test/catalog-cutover-preflight.sh`, migration integration suite.
+
 ## AC-22: rollout backup и offline cleanup
+
+Для действующего сервера без writer lock используется операторский
+`deploy/bin/upgrade-backup.sh`. Новый staging
+`/home/gelion-admin/ac24-backup-upgrade-*` содержит этот скрипт, LF-копии
+`common.sh`, `backup.sh`, `prepare-storage.sh`, `compose.yml`, `payload.sha256`
+и `baseline.json` с hashes фактических серверных файлов (null только для
+отсутствующего prepare-storage.sh). Установщик требует полный фиксированный набор
+из семи baseline paths и четырёх payload files. Сначала сохранить
+локальный baseline и отревьюить bundle, затем независимо сверить локальные hashes
+всех файлов с серверными после scp, включая сам `upgrade-backup.sh` и manifests.
+В операторскую команду включить проверку SHA-256 самого installer непосредственно
+перед sudo; ожидаемый hash взять из локальной проверенной версии, не из staging:
+`printf '%s\n' 'EXPECTED_SHA256  STAGE/upgrade-backup.sh' | sha256sum -c - && sudo bash STAGE/upgrade-backup.sh`.
+Шаблон заполнить фактическими hash/path. Аргументы installer не принимает.
+
+Установщик под host lock проверяет disabled/inactive timer, отсутствие maintenance,
+readiness, доступность restic и точное равенство resolved Compose кроме writer
+lock mount/environment. Env values и логи сохраняются только в новом root-only
+`/opt/gelion-backup-upgrade.*`. Сохраняет прежние scripts/Compose/units, создаёт
+lock без замены inode, устанавливает три scripts и Compose; systemd units,
+секреты, registry digests и настройки импорта не меняет. Кратко пересоздаёт только
+backend с `--pull never`, проверяет прежний image ID, health и реальный shared lock.
+При ошибке установки восстанавливает прежние scripts/Compose и backend;
+при неуспешном откате maintenance остаётся. После успешного запуска освобождает
+host lock и запускает первый полный backup через существующий systemd service.
+Проверяет свежий success marker, новый snapshot и четыре roots в manifest из restic.
+При ошибке backup автоматического отката нет: сохранить maintenance, если его
+оставил backup, и разбирать приватные diagnostics. Timer остаётся disabled до
+восстановления скачанной новой копии; затем отдельно включить расписание и
+проверить доставку алертов. Старый установленный `restore-drill.sh` этим rollout
+не обновляется; для скачанной копии использовать описанный ниже новый drill.
+
+Проверки установщика: Linux `bash deploy/test/backup-upgrade.sh`,
+`bash deploy/test/maintenance.sh`, `bash deploy/test/deploy.sh`, `bash -n`, shellcheck.
 
 До нового Compose выполнить проверенный `prepare-storage.sh`: он создаёт shared
 lock inode `/opt/gelion/coordination/writers.lock`, root:1000, 0660. Его нельзя

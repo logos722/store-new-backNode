@@ -20,10 +20,11 @@ test('streaming upload: strict multipart, checksum, cleanup, timeout, admission 
   let blocked;
   const app = express();
   app.post('/', async (req, res) => {
-    req.staff = {_id: 'server-staff-id'};
+    req.staff = {_id: 'server-staff-id', name: 'Сотрудник'};
     try {
       res.status(202).json(await uploadImport(req, res, {limits,
-        extractArchive: async (_archive, _directory, _limits, signal) => {
+        extractArchive: async (_archive, _directory, _limits, signal, options) => {
+          assert.deepEqual(options, {xmlOnly: true});
           if (blocked) await blocked(signal);
           if (extractFailure) throw extractFailure;
           return {bytes: 10, files: 2};
@@ -47,6 +48,8 @@ test('streaming upload: strict multipart, checksum, cleanup, timeout, admission 
   assert.equal(response.status, 202);
   const dto = await response.json();
   assert.equal(dto.createdBy, 'server-staff-id');
+  assert.equal(dto.createdByName, 'Сотрудник');
+  assert.equal(dto.history[0].actorName, 'Сотрудник');
   assert.equal(dto.state, 'uploaded');
   assert.equal(dto.canApply, false);
   assert.equal('storageKey' in dto, false);

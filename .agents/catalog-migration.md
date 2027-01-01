@@ -142,6 +142,12 @@ Query/header не переключают режим. Replay сохранённо
 
 ## Production cutover — только отдельный запрос
 
+Перед подготовкой offline apply wrapper выполнить read-only проверку
+`deploy/bin/prepare-catalog-cutover.sh` по разделу AC-24 runbook. Она использует
+тот же service inspectMigration и утверждённый приватный план, не ослабляя guard
+rehearsal CLI и не выполняя миграцию. Текущие backup/restore evidence и ограничения:
+[подготовка AC-24](reports/ac24-cutover-preparation.md).
+
 1. Зафиксировать реальные digests BE/FE, версии Mongo/Node, индексы, counts/hashes,
    категории/aliases, контрольные URL/обе фотографии. Перепроверить версии непосредственно
    перед переходом. AC-21/22: новый image с 7z/preflight, roots, host locks, свежий
@@ -162,6 +168,13 @@ Query/header не переключают режим. Replay сохранённо
    согласованное действие, без настоящего письма клиенту.
 
 ## Откат
+
+Подготовленный host wrapper: [catalog-cutover.sh](../deploy/bin/catalog-cutover.sh)
+по AC-24 runbook. Он сохраняет maintenance и worker=false даже после успешного
+переноса/HTTP verify; не открывает магазин автоматически. `--resume WORK` допустим
+только с исходным приватным work и подтверждённо остановленными writers. Recovery
+orphan reference gate выполняется после обоих locks и повторного plan/source preflight.
+Rehearsal CLI не менялся, команды production API в него не добавлены.
 
 - **До записей миграции:** прежний reader/образы; сохранить additive коллекции и
   отчёты. После частичного обновления products оставаться в maintenance и продолжить

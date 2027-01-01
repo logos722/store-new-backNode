@@ -26,14 +26,18 @@ function compareErp(rows, activeRows, issues = [], shrinkWarningPercent = null) 
         .map(name => ({name, before: left[name], after: right[name]}));
       const change = !before ? 'new' : !after ? 'missing' : fields.length ? 'changed' : 'unchanged';
       summary[change]++;
-      items.push({externalId, change, fields, issues: []});
+      items.push({externalId, name: after?.sourceName ?? before?.sourceName ?? null,
+        change, fields, issues: []});
     }
   }
   const itemsById = new Map(items.map(item => [item.externalId, item]));
   for (const issue of issues) {
     let item = itemsById.get(issue.externalId ?? null);
     if (!item) {
-      item = {externalId: issue.externalId ?? null, change: 'validation', fields: [], issues: []};
+      item = {externalId: issue.externalId ?? null,
+        name: issue.sourceName ?? incoming.get(issue.externalId)?.sourceName ??
+          previous.get(issue.externalId)?.sourceName ?? null,
+        change: 'validation', fields: [], issues: []};
       items.push(item);
       itemsById.set(item.externalId, item);
     }
@@ -116,7 +120,12 @@ async function getImportReport(id, query, actor) {
     baseImportId: job.baseImportId, summary: job.report.summary,
     previousCount: job.report.previousCount, preparedCount: job.report.preparedCount,
     reductionPercent: job.report.reductionPercent, stale: job.baseImportId !== current,
-    canApply: reportCanApply(job, current, actor), items: items.map(entry => entry.item),
+    canApply: reportCanApply(job, current, actor), items: items.map(entry => ({
+      ...entry.item,
+      // Older reports did not persist a display name alongside unchanged rows.
+      name: entry.item.name ?? entry.row?.sourceName ??
+        entry.item.fields.find(field => field.name === 'sourceName')?.before ?? null,
+    })),
     page, limit, total: job.report.total, totalPages: Math.ceil(job.report.total / limit)};
 }
 

@@ -2,7 +2,8 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const {importPagination, importJobDto, cancelImport} = require('../services/import-jobs');
+const {importPagination, importJobDto, cancelImport, getImport, listImports} = require('../services/import-jobs');
+const {Staff} = require('../models/staff.model');
 const {ImportJob} = require('../models/catalog-storage.model');
 const {parseInThread} = require('../services/import-preparation');
 const {startImportWorker} = require('../services/import-worker');
@@ -32,6 +33,38 @@ test('job DTO exposes durable lifecycle without paths, checksum, XML or lease to
   assert.equal(dto.progress.processed, 2);
   assert.equal(dto.history[0].actor, 'staff');
   assert.doesNotMatch(JSON.stringify(dto), /private|secret|token|storageKey|archiveChecksum|leaseOwner/);
+});
+
+test('job detail/history resolve staff names in one projected query and keep missing authors/system actors', async t => {
+  const author = '000000000000000000000001';
+  const deleted = '000000000000000000000002';
+  const job = {_id: 'job', state: 'uploaded', createdBy: author,
+    history: [{actor: author}, {actor: deleted}, {actor: 'worker'}]};
+  t.mock.method(ImportJob, 'findOne', () => ({lean: async () => job}));
+  t.mock.method(ImportJob, 'find', () => {
+    const query = {sort: () => query, skip: () => query, limit: () => query, lean: async () => [job, job]};
+    return query;
+  });
+  t.mock.method(ImportJob, 'countDocuments', async () => 2);
+  let queries = 0;
+  t.mock.method(Staff, 'find', filter => {
+    queries++;
+    assert.deepEqual(filter, {_id: {$in: [author, deleted]}});
+    return {select: projection => {
+      assert.equal(projection, '_id name');
+      return {lean: async () => [{_id: author, name: 'Vlad'}]};
+    }};
+  });
+  const detail = await getImport('job', author);
+  assert.equal(detail.createdBy, author);
+  assert.equal(detail.createdByName, 'Vlad');
+  assert.equal(detail.history[0].actorName, 'Vlad');
+  assert.equal(detail.history[1].actor, deleted);
+  assert.equal(detail.history[1].actorName, null);
+  assert.equal(detail.history[2].actor, 'worker');
+  const page = await listImports({}, author);
+  assert.equal(queries, 2);
+  assert.equal(page.items[1].createdByName, 'Vlad');
 });
 
 test('real parser runs off the main loop, validates XML and can be terminated', async () => {
