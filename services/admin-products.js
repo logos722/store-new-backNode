@@ -139,6 +139,7 @@ async function publish(externalId, revision, actor) {
     if (!validDraftPatch(card.draft)) fail('PUBLISH_INVALID', 422);
     const registry = await loadReferences();
     validateContent(card.draft, registry, {published: true});
+    await require('./variant-groups').assertMemberCategory(externalId, card.draft.categoryId);
     await validateGallery(externalId, card.draft.gallery);
     const now = new Date();
     const product = await ProductCard.findOneAndUpdate({externalId, schemaVersion: 2, revision}, {

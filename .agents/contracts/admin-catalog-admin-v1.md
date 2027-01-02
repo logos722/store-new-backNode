@@ -77,6 +77,9 @@ tie-breaker. Не передавать JSON/Mongo selectors в query.
 
 ## Карточки, revision и публикация — AC-12/15
 
+Предлагаемые staff endpoints для [групповых товаров](product-variants-v1.md)
+используют тот же процесс draft/revision/publish.
+
 GET `/products` query: page/limit, `q` непустая строка <=200 для name/ID/article,
 `categoryId` <=200, `publication=draft|published`, `erp=present|missing`.
 Поиск буквальный по нормализованному тексту (не пользовательский regex).
