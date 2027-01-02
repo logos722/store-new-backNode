@@ -20,6 +20,8 @@ maintenance и worker=false. `--resume WORK` продолжает тот же jo
 остаются отдельными критериями, не заменять их synthetic fixture.
 
 Начни с соответствующего потока в [архитектуре](../../architecture.md).
+Для проектирования групповых товаров см. [расширение Product v1](../../contracts/product-variants-v1.md)
+и [карту изменений соседних потоков](../../reports/product-variants-analysis.md).
 Связь: XML → Product → controllers → frontend. У schema, импорта и API разные
 обязанности; не изменяй один слой, предполагая автоматическую синхронизацию остальных.
 
@@ -56,6 +58,10 @@ staff GET `/api/admin/catalog-freshness` показывает counts. complete �
 Не удаляй media автоматически при ERP import/replacement; cleanup отдельно AC-22.
 
 AC-12 подключает [editor API](../../catalog-editor.md) после staff/CSRF boundary.
+Группы SKU #92 используют [отдельный документ и staff API](../../variant-groups.md):
+snapshot/claims/intent меняются одним CAS; unique claims готовится явным storage
+maintenance. Publish группы и перенос категории SKU проверяются в общем reference
+gate; draft сохраняет прежний published. Public reader/DTO групп — отдельная #93.
 Точные draft JSON types проверяются до IO, reference/media validity — внутри gate.
 Publish сохраняет published и publicationInvalidation одной CAS; AC-20 подтверждает
 intent по published.revision, оставляя поле complete, без повторного publish.

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const {CatalogState, ProductCard, ImportJob} = require('../models/catalog-storage.model');
 const References = require('../models/catalog-references.model');
+const VariantGroup = require('../models/variant-group.model');
 
 const INTERVAL_MS = 2000;
 const BATCH_SIZE = 100;
@@ -9,6 +10,7 @@ const pendingState = {_id: 'catalog', schemaVersion: 2, invalidation: 'pending'}
 const pendingReferences = {_id: 'catalog', invalidation: 'pending'};
 const pendingPublications = {schemaVersion: 2, publicationInvalidation: 'pending'};
 const pendingImports = {schemaVersion: 2, state: 'applied', 'result.invalidation': 'pending'};
+const pendingGroups = {invalidation: 'pending'};
 
 // With public response caches disabled, there is no remote cache to purge. The
 // durable acknowledgement records completion of the backend's no-store policy,
@@ -39,6 +41,13 @@ async function reconcileCatalogInvalidation({beforeAcknowledge = async () => {},
       'published.revision': card.published.revision}, 'publicationInvalidation',
     {source: 'publication', id: card.externalId, version: card.published.revision});
   }
+  const groups = await VariantGroup.find(pendingGroups).select('publicationRevision')
+    .sort({_id: 1}).limit(BATCH_SIZE).maxTimeMS(5000).lean();
+  for (const group of groups) {
+    await acknowledge(VariantGroup, {...pendingGroups, _id: group._id,
+      publicationRevision: group.publicationRevision}, 'invalidation',
+    {source: 'variant-group', id: group._id, version: group.publicationRevision});
+  }
   // Job results are durable history, including superseded ERP switches. Recovery
   // may finish an applying job after the state acknowledgement; revisit it here.
   const jobs = await ImportJob.find(pendingImports).select('result')
@@ -52,13 +61,14 @@ async function reconcileCatalogInvalidation({beforeAcknowledge = async () => {},
 }
 
 async function getCatalogFreshness() {
-  const [erp, references, publications, imports] = await Promise.all([
+  const [erp, references, publications, imports, variantGroups] = await Promise.all([
     CatalogState.countDocuments(pendingState).maxTimeMS(5000),
     References.countDocuments(pendingReferences).maxTimeMS(5000),
     ProductCard.countDocuments(pendingPublications).maxTimeMS(5000),
     ImportJob.countDocuments(pendingImports).maxTimeMS(5000),
+    VariantGroup.countDocuments(pendingGroups).maxTimeMS(5000),
   ]);
-  const pending = {erp, references, publications, imports};
+  const pending = {erp, references, publications, imports, variantGroups};
   return {contractVersion: 1, policy: 'no-store', scope: 'backend',
     invalidation: Object.values(pending).some(Boolean) ? 'pending' : 'complete', pending};
 }

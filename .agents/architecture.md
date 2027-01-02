@@ -41,6 +41,7 @@ flowchart LR
 | GET /api/catalog-tree, /api/catalog-filters/:categoryId | Общий pinned reader | [AC-04](catalog-references.md); до persistent cutover 503 |
 | /api/admin/categories, /api/admin/attribute-definitions | Staff/CSRF → reference service → CAS registry | [AC-04](catalog-references.md); reference/draft write gate |
 | /api/admin/products, /:externalId, /:externalId/preview, /:externalId/publish | Staff/CSRF → editor/storage → draft/published CAS | [AC-12](catalog-editor.md); общий reference gate, protected preview и durable publication intent |
+| /api/admin/variant-groups, /:id, /:id/publish, /:id/unpublish | Staff/CSRF → group service → snapshot/claims/intent CAS | [#92 storage и API](variant-groups.md); общий reference gate и unique claims; публичная выдача — #93 |
 | POST/GET /api/admin/imports, GET /:id, /:id/report, POST /:id/cancel, /:id/review, /:id/recalculate, /:id/apply | Staff/CSRF → private upload/ImportJob/report items → общий executor lease | [Upload](import-uploads.md), [AC-07/08/09 lifecycle, отчёт и apply/recovery](import-jobs.md) |
 | GET /api/catalog/:category | catalog controller → общий catalog reader | Legacy `:category` = groupId; page/limit, цены, quantity, categories, sort; `{category,products,page,limit,totalPages,total}` |
 | GET /api/product | product.getAll → общий catalog reader | Bounded public array, page/limit и metadata headers; использование frontend не найдено |

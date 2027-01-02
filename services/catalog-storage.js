@@ -152,7 +152,8 @@ async function inspectCatalogIdentifiers() {
 async function prepareCatalogStorage() {
   const {conflicts, identifiers} = await inspectCatalogIdentifiers();
   if (conflicts.length) throw storageError('LEGACY_IDENTIFIER_CONFLICT');
-  for (const model of [ProductCard, ProductErp, CatalogState, ImportJob, ImportLease, CatalogIdentifier, ImportReportItem]) {
+  for (const model of [ProductCard, ProductErp, CatalogState, ImportJob, ImportLease, CatalogIdentifier, ImportReportItem,
+    require('../models/variant-group.model')]) {
     await model.createCollection();
     await model.createIndexes();
   }
