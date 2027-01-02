@@ -4,6 +4,7 @@ const Group = require('../models/variant-group.model');
 const {ProductCard, CatalogState} = require('../models/catalog-storage.model');
 const {withReferenceWrite, loadReferences, createReferenceContext} = require('./catalog-references');
 const {publicationVersion, catalogVersion} = require('./catalog-publication');
+const {variantsVersion, variantsEnabled} = require('./catalog-variants');
 const {fields, revision: validRevision, id: validId} = require('./catalog-content');
 
 function fail(code, status, path) {
@@ -183,7 +184,7 @@ async function mutate(operation, id, body, actor) {
     const registry = await loadReferences();
     const baseVersion = catalogVersion(state, registry, await publicationVersion(ProductCard));
     return {contractVersion: 1, group: detailDto(updated),
-      catalogVersion: JSON.stringify([baseVersion, `variants:${await groupPublicationVersion()}`]), invalidation: 'pending'};
+      catalogVersion: variantsVersion(baseVersion, await groupPublicationVersion(), variantsEnabled()), invalidation: 'pending'};
   });
 }
 

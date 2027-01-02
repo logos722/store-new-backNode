@@ -3,6 +3,7 @@ const {ProductCard, CatalogState} = require('../models/catalog-storage.model');
 const {host} = require('../constants/url');
 const {toMinor} = require('./order-contract');
 const {publicationVersion, catalogVersion} = require('./catalog-publication');
+const {variantsEnabled, variantsVersion, pinVariants, identity, groupDto, collapseVariants} = require('./catalog-variants');
 
 class CatalogUnavailable extends Error {
   constructor() { super('Catalog unavailable'); this.code = 'CATALOG_UNAVAILABLE'; }
@@ -75,7 +76,7 @@ function normalizedSearch(field) {
   return {$replaceAll: {input: expression, find: 'ё', replacement: 'е'}};
 }
 
-function createCatalogReader({mode = 'legacy', references = require('./catalog-reference-reader').createReferenceReader(), stateModel = CatalogState,
+function createCatalogReader({mode = 'legacy', variants = false, groupModel, references = require('./catalog-reference-reader').createReferenceReader(), stateModel = CatalogState,
   cardModel = ProductCard, legacyModel = Product} = {}) {
   async function pin() {
     if (mode === 'legacy') return legacyReader(legacyModel);
@@ -92,7 +93,8 @@ function createCatalogReader({mode = 'legacy', references = require('./catalog-r
     if (!Array.isArray(referenceReader?.stages) || typeof referenceReader.categoryMatch !== 'function')
       throw new CatalogUnavailable();
     const publication = await publicationVersion(cardModel);
-    return persistentReader(cardModel, state, referenceReader, publication);
+    const groups = await pinVariants({enabled: variants, model: groupModel});
+    return persistentReader(cardModel, state, referenceReader, publication, groups);
   }
   return {pin};
 }
@@ -126,7 +128,7 @@ function legacyReader(model) {
   };
 }
 
-function persistentReader(model, state, references, publication) {
+function persistentReader(model, state, references, publication, groups) {
   // references supplies read-only aggregation stages from AC-04/11. They use
   // published.content exclusively, never draft or mutable ERP pointers.
   const published = {
@@ -163,6 +165,7 @@ function persistentReader(model, state, references, publication) {
     {$project: {_id: 1, externalId: 1, slug: 1, published: {revision: 1, content: 1}}},
     ...joinErp,
     ...references.stages,
+    ...groups.stages,
   ];
   const aggregate = pipeline => model.aggregate(pipeline).collation({locale: 'simple'});
   const dto = product => {
@@ -171,12 +174,19 @@ function persistentReader(model, state, references, publication) {
     if (result.reason === 'INVALID_ERP_DATA') console.error('Catalog contains invalid active ERP data');
     return result;
   };
+  const listingDto = product => ({...dto(product),
+    ...(product.variant ? {variantGroup: groupDto(product.variant)} : {})});
+  const distinctCount = field => [
+    {$group: {_id: {value: field, product: identity}}},
+    {$group: {_id: '$_id.value', count: {$sum: 1}}},
+  ];
+  const listingStages = groups.enabled ? collapseVariants : [];
+  const displayName = {$ifNull: ['$variant.name', '$name']};
   return {
-    version: catalogVersion(state, references, publication),
+    version: variantsVersion(catalogVersion(state, references, publication), groups.revision, groups.enabled),
     async tree() {
       if (!Array.isArray(references.categories)) throw new CatalogUnavailable();
-      const counts = await aggregate([...base(), {$unwind: '$categoryPath'},
-        {$group: {_id: '$categoryPath', count: {$sum: 1}}}]);
+      const counts = await aggregate([...base(), {$unwind: '$categoryPath'}, ...distinctCount('$categoryPath')]);
       const byId = new Map(counts.map(row => [row._id, row.count]));
       return references.categories.map(category => ({...category, productCount: byId.get(category.id) || 0}))
         .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
@@ -187,11 +197,11 @@ function persistentReader(model, state, references, publication) {
       if (!Array.isArray(references.definitions)) throw new CatalogUnavailable();
       const [result] = await aggregate([...base(categoryMatch), {$facet: {
         price: [{$match: {price: {$ne: null}}}, {$group: {_id: null, min: {$min: '$price'}, max: {$max: '$price'}}}],
-        categories: [{$group: {_id: {id: '$published.content.categoryId', name: '$category'}, count: {$sum: 1}}},
+        categories: [...distinctCount({id: '$published.content.categoryId', name: '$category'}),
           {$sort: {'_id.id': 1}}],
         attributes: [{$unwind: '$attributes'}, {$match: {'attributes.definitionId': {
           $in: references.definitions.map(definition => definition.id),
-        }}}, {$group: {_id: {id: '$attributes.definitionId', value: '$attributes.value'}, count: {$sum: 1}}},
+        }}}, ...distinctCount({id: '$attributes.definitionId', value: '$attributes.value'}),
           {$sort: {'_id.id': 1, '_id.value': 1}}],
       }}]);
       const selectedId = references.resolveCategory?.(identifier);
@@ -208,31 +218,47 @@ function persistentReader(model, state, references, publication) {
     async detail(identifier) {
       let products = await aggregate([...base({externalId: identifier}), {$limit: 1}]);
       if (!products.length) products = await aggregate([...base({slug: identifier}), {$limit: 1}]);
-      return products.length ? dto(products[0]) : null;
+      if (!products.length) return null;
+      const result = dto(products[0]);
+      const group = groups.byMember.get(result.id);
+      if (!group) return result;
+      const members = await aggregate(base({externalId: {$in: group.members.map(member => member.id)}}));
+      const byId = new Map(members.map(product => [product.externalId, dto(product)]));
+      return {...result, variantGroup: groupDto(group), variants: group.members.flatMap(member => {
+        const product = byId.get(member.id);
+        return product ? [{id: product.id, slug: product.slug, label: member.label,
+          availability: product.availability}] : [];
+      })};
     },
     async page(options, category) {
       const filter = catalogFilter(options);
       const categoryMatch = category === undefined ? {} : await references.categoryMatch(category);
       if (categoryMatch === null) return {total: 0, products: [], unknownCategory: true};
-      const sort = options.sort;
+      // An omitted category is the full SKU feed, used by /api/product/sitemap.
+      const listing = category !== undefined;
+      const sort = Object.fromEntries(Object.entries(options.sort).map(([field, direction]) =>
+        [listing && field === 'name' ? 'displayName' : field, direction]));
       const sortStages = Object.hasOwn(sort, 'price')
         ? [{$set: {priceMissing: {$cond: [{$eq: ['$price', null]}, 1, 0]}}},
           {$sort: {priceMissing: 1, ...sort}}]
         : [{$sort: sort}];
-      const [result] = await aggregate([...base(categoryMatch), {$match: filter}, {$facet: {
+      const [result] = await aggregate([...base(categoryMatch), {$match: filter},
+        ...(listing ? listingStages : []), {$set: {displayName}}, {$facet: {
         metadata: [{$count: 'total'}],
         products: [...sortStages, {$skip: options.skip}, {$limit: options.limit}],
       }}]);
-      return {total: result.metadata[0]?.total || 0, products: result.products.map(dto)};
+      return {total: result.metadata[0]?.total || 0, products: result.products.map(listing ? listingDto : dto)};
     },
     async search(prefix, options) {
       // Publication owns the name: legacy search fields and ERP names cannot expose drafts.
       const products = await aggregate([...base(), {$set: {
         searchName: normalizedSearch('$name'), searchFullName: normalizedSearch('$erp.sourceName'),
-      }}, {$match: {$or: [{searchName: prefix}, {searchFullName: prefix}]}},
-        {$sort: {name: 1, externalId: 1, _id: 1}},
+        searchGroupName: normalizedSearch('$variant.name'),
+      }}, {$match: {$or: [{searchName: prefix}, {searchFullName: prefix}, {searchGroupName: prefix}]}},
+        ...listingStages, {$set: {displayName}},
+        {$sort: {displayName: 1, externalId: 1, _id: 1}},
         {$skip: options.skip}, {$limit: options.limit}]);
-      return products.map(dto);
+      return products.map(listingDto);
     },
     async categories() {
       const values = await aggregate([...base(), {$match: {category: {$type: 'string', $ne: ''}}},
@@ -252,7 +278,7 @@ function persistentReader(model, state, references, publication) {
 function createConfiguredCatalogReader(env = process.env) {
   const mode = env.CATALOG_READER_MODE || 'legacy';
   if (!['legacy', 'persistent'].includes(mode)) throw Object.assign(new Error('CATALOG_READER_CONFIGURATION'), {code: 'CATALOG_READER_CONFIGURATION'});
-  const reader = createCatalogReader({mode});
+  const reader = createCatalogReader({mode, variants: variantsEnabled(env)});
   return {async pin() {
     if (mode === 'persistent' && !await CatalogState.db.db.collection('catalog_migrations').findOne({status: 'complete'}, {projection: {_id: 1}})) {
       throw new CatalogUnavailable();

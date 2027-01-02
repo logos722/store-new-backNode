@@ -61,7 +61,13 @@ AC-12 подключает [editor API](../../catalog-editor.md) после staf
 Группы SKU #92 используют [отдельный документ и staff API](../../variant-groups.md):
 snapshot/claims/intent меняются одним CAS; unique claims готовится явным storage
 maintenance. Publish группы и перенос категории SKU проверяются в общем reference
-gate; draft сохраняет прежний published. Public reader/DTO групп — отдельная #93.
+gate; draft сохраняет прежний published. #93 добавляет public reader/DTO групп:
+CATALOG_VARIANTS_ENABLED=true включает их только в persistent mode после выпуска
+обеих частей frontend. Pin захватывает опубликованные группы и их version одним
+чтением; ERP всех вариантов использует тот же activeImportId. Catalog/search/tree/
+facets считают группы, а полный /api/product и orderProducts сохраняют SKU.
+Текущий frontend sitemap ещё читает catalog: до включения flag перевести его на
+полный SKU feed. Подробности и ограничения — в variant-groups.md.
 Точные draft JSON types проверяются до IO, reference/media validity — внутри gate.
 Publish сохраняет published и publicationInvalidation одной CAS; AC-20 подтверждает
 intent по published.revision, оставляя поле complete, без повторного publish.
